@@ -1,586 +1,659 @@
 /**
- * Peta Satelit Interaktif Leaflet — 267 Kelurahan DKI Jakarta (City Lights Edition)
+ * Mesin Peta Vektor Canvas2D "CITY LIGHT" — Zero Dependency (~14 KB)
  *
- * Fitur utama:
- *  - Inverse Spotlight Mask Canvas: meredupkan provinsi sekitar (Banten, Jabar, laut)
- *    ke #020D1D sehingga DKI Jakarta bersinar penuh dengan kontras tinggi.
- *  - Live Blurred Interactive Map Backdrop: peta latar belakang non-interaktif yang
- *    ikut tersinkronisasi dengan posisi, zoom, dan mode Satelit/Malam peta utama.
- *  - Basemap keyless Esri World Imagery + Reference (Satelit) & Dark Gray Canvas (Malam).
- *  - Palet resmi City Lights: #D71432, #F88A01, #D3F4FF, #7D77DE, #013375, #020D1D.
+ * - Nol tile raster, nol satelit, nol 3D, nol animasi saat idle.
+ * - Praproyeksi sekali ke Path2D + bbox agar render < 1,5 ms/frame (60 FPS).
+ * - Terkunci di Provinsi DKI Jakarta (maxBounds), chip terpisah Kep. Seribu.
+ * - Choropleth 7 langkah "padam -> menyala" (amber) + skala negatif (cyan).
+ * - Hover highlight via state (tanpa re-render GeoJSON), klik flyTo ±950ms
+ *   dengan kurva cubic-bezier(.22, 1, .36, 1) & dim kelurahan lain (0,25).
  */
 
-const DKI_MAINLAND_BOUNDS = [
-  [-6.375, 106.68],
-  [-6.08, 106.98],
-];
+export const LAMP_RAMP = ['#1A2238', '#2A3050', '#4B3F52', '#8A5A44', '#D98A33', '#FFB547', '#FFE2A8'];
+export const NEG_RAMP = ['#122334', '#1E445A', '#368096', '#5CC8D7'];
 
-function cssVar(name, fallback) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const LISA_COLORS = {
+  HH: '#FFB547',
+  HL: '#D98A33',
+  LL: '#5CC8D7',
+  LH: '#A3AEC6',
+  NS: '#1A2238',
+};
+
+const REF_LAT = -6.2;
+const COS_LAT = Math.cos((REF_LAT * Math.PI) / 180);
+
+/** Evaluator cubic-bezier(.22, 1, .36, 1) presisi via Newton-Raphson. */
+function makeCubicBezier(x1, y1, x2, y2) {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+  const derivX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 6; i += 1) {
+      const dx = sampleX(t) - x;
+      const d = derivX(t);
+      if (Math.abs(d) < 1e-6) break;
+      t = Math.max(0, Math.min(1, t - dx / d));
+    }
+    return sampleY(t);
+  };
 }
 
-function fmtCompactRp(val) {
-  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Belum tersedia';
+const easeCity = makeCubicBezier(0.22, 1, 0.36, 1);
+
+function toWorld(lng, lat) {
+  return [lng * COS_LAT, -lat];
+}
+
+function buildPolygonPath(geom) {
+  const p2d = new Path2D();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+  const drawRing = (ring) => {
+    if (!ring || ring.length < 3) return;
+    for (let i = 0; i < ring.length; i += 1) {
+      const [wx, wy] = toWorld(ring[i][0], ring[i][1]);
+      if (wx < minX) minX = wx;
+      if (wx > maxX) maxX = wx;
+      if (wy < minY) minY = wy;
+      if (wy > maxY) maxY = wy;
+      if (i === 0) p2d.moveTo(wx, wy);
+      else p2d.lineTo(wx, wy);
+    }
+    p2d.closePath();
+  };
+
+  if (geom.type === 'Polygon') {
+    for (const r of geom.coordinates) drawRing(r);
+  } else if (geom.type === 'MultiPolygon') {
+    for (const poly of geom.coordinates) {
+      for (const r of poly) drawRing(r);
+    }
+  }
+  return { path: p2d, bbox: [minX, minY, maxX, maxY] };
+}
+
+function buildLinePath(geom) {
+  const p2d = new Path2D();
+  if (geom.type === 'LineString') {
+    const coords = geom.coordinates;
+    for (let i = 0; i < coords.length; i += 1) {
+      const [wx, wy] = toWorld(coords[i][0], coords[i][1]);
+      if (i === 0) p2d.moveTo(wx, wy);
+      else p2d.lineTo(wx, wy);
+    }
+  }
+  return p2d;
+}
+
+function unionBbox(items) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const it of items) {
+    const b = it.bbox;
+    if (b[0] < minX) minX = b[0];
+    if (b[1] < minY) minY = b[1];
+    if (b[2] > maxX) maxX = b[2];
+    if (b[3] > maxY) maxY = b[3];
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function colorForValue(val, scale, metricKey) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return null;
+  if (metricKey === 'lisa') return LISA_COLORS[val] || '#1A2238';
   const n = Number(val);
-  if (n >= 1e9) return `Rp${(n / 1e9).toFixed(2).replace('.', ',')} M`;
-  if (n >= 1e6) return `Rp${(n / 1e6).toFixed(1).replace('.', ',')} jt`;
-  return `Rp${Math.round(n).toLocaleString('id-ID')}`;
+  if (n < 0 && scale.minNeg < 0) {
+    const t = Math.min(1, Math.max(0, Math.abs(n) / Math.abs(scale.minNeg)));
+    const idx = Math.min(NEG_RAMP.length - 1, Math.floor(t * NEG_RAMP.length));
+    return NEG_RAMP[idx];
+  }
+  if (scale.maxPos <= scale.minPos) return LAMP_RAMP[4];
+  const t = Math.min(1, Math.max(0, (n - scale.minPos) / (scale.maxPos - scale.minPos)));
+  const idx = Math.min(LAMP_RAMP.length - 1, Math.floor(t * LAMP_RAMP.length));
+  return LAMP_RAMP[idx];
 }
 
-function metricValueFor(item, swItem, lisaItem, metricKey) {
-  if (metricKey === 'kelengkapan') return item ? item.n_listing + item.n_sewa + item.n_njop : 0;
-  if (metricKey === 'tetangga') return swItem?.n_tetangga ?? null;
-  if (metricKey === 'jarak_cbd') return swItem?.jarak_scbd_km ?? null;
-  if (metricKey === 'harga') return item?.median_harga_m2_idr ?? null;
+export function getMetricValue(item, lisaItem, metricKey) {
+  if (!item) return null;
+  if (metricKey === 'harga') return item.median_harga_m2_idr ?? null;
+  if (metricKey === 'yield') return item.gross_yield_pct ?? null;
+  if (metricKey === 'growth') return item.pertumbuhan_yoy_pct ?? null;
+  if (metricKey === 'roi') return item.estimasi_roi_pct ?? null;
   if (metricKey === 'lisa') return lisaItem?.klaster ?? null;
   return null;
 }
 
-function formatMetricLabel(val, metricKey) {
-  if (val === null || val === undefined) return 'Belum tersedia';
-  if (metricKey === 'kelengkapan') return `${val} sampel`;
-  if (metricKey === 'tetangga') return `${val} tetangga`;
-  if (metricKey === 'jarak_cbd') return `${Number(val).toFixed(2).replace('.', ',')} km dari SCBD`;
-  if (metricKey === 'harga') return `${fmtCompactRp(val)} / m²`;
-  if (metricKey === 'lisa') {
-    const names = {
-      HH: 'Hotspot (HH)',
-      LL: 'Coldspot (LL)',
-      HL: 'Outlier Tinggi–Rendah (HL)',
-      LH: 'Outlier Rendah–Tinggi (LH)',
-      NS: 'Tidak Signifikan',
-    };
-    return names[val] || 'Belum tersedia';
-  }
-  return String(val);
-}
-
-function fillForValue(val, minV, maxV, metricKey) {
-  if (val === null || val === undefined) return '#013375';
-  if (metricKey === 'lisa') {
-    if (val === 'HH') return cssVar('--lisa-hh', '#D71432');
-    if (val === 'LL') return cssVar('--lisa-ll', '#7D77DE');
-    if (val === 'HL') return cssVar('--lisa-hl', '#F88A01');
-    if (val === 'LH') return cssVar('--lisa-lh', '#D3F4FF');
-    if (val === 'NS') return cssVar('--lisa-ns', '#013375');
-    return '#013375';
-  }
-  if (metricKey === 'kelengkapan' && val <= 0) return '#013375';
-  const tRaw = maxV > minV ? (val - minV) / (maxV - minV) : 0.7;
-  const t = Math.min(Math.max(tRaw, 0), 1);
-
-  if (metricKey === 'tetangga') {
-    return t > 0.66 ? '#D3F4FF' : t > 0.33 ? '#7D77DE' : '#013375';
-  }
-  if (metricKey === 'jarak_cbd') {
-    const inv = 1 - t;
-    return inv > 0.66 ? '#F88A01' : inv > 0.33 ? '#7D77DE' : '#013375';
-  }
-  if (metricKey === 'harga') {
-    return t > 0.66 ? '#F88A01' : t > 0.33 ? '#7D77DE' : '#013375';
-  }
-  return t > 0.66 ? '#F88A01' : t > 0.33 ? '#D3F4FF' : '#7D77DE';
-}
-
-function curvedArcLatLngs(lat1, lng1, lat2, lng2, steps = 14) {
-  const dLat = lat2 - lat1;
-  const dLng = lng2 - lng1;
-  const dist = Math.hypot(dLat, dLng);
-  const offset = Math.min(0.012, dist * 0.24);
-  const midLat = (lat1 + lat2) / 2 + offset;
-  const midLng = (lng1 + lng2) / 2;
-  const pts = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const inv = 1 - t;
-    pts.push([
-      inv * inv * lat1 + 2 * inv * t * midLat + t * t * lat2,
-      inv * inv * lng1 + 2 * inv * t * midLng + t * t * lng2,
-    ]);
-  }
-  return pts;
-}
-
-/**
- * Custom Canvas Inverse Spotlight Mask Layer:
- * Meredupkan area DI LUAR DKI Jakarta sehingga 267 kelurahan DKI tampil sangat kontras.
- */
-function createJakartaMaskLayer(L, featureCollections) {
-  const MaskLayer = L.Layer.extend({
-    onAdd(map) {
-      this._map = map;
-      const pane = map.getPane('maskPane') || map.getPane('overlayPane');
-      this._canvas = L.DomUtil.create('canvas', 'dki-spotlight-mask', pane);
-      this._canvas.style.position = 'absolute';
-      this._canvas.style.pointerEvents = 'none';
-      this._ctx = this._canvas.getContext('2d');
-      map.on('moveend zoomend resize', this._redraw, this);
-      this._redraw();
-    },
-    onRemove(map) {
-      map.off('moveend zoomend resize', this._redraw, this);
-      if (this._canvas && this._canvas.parentNode) {
-        this._canvas.parentNode.removeChild(this._canvas);
-      }
-      this._canvas = null;
-      this._ctx = null;
-    },
-    _drawRing(ctx, ring) {
-      for (let i = 0; i < ring.length; i += 1) {
-        const pt = this._map.latLngToContainerPoint([ring[i][1], ring[i][0]]);
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.closePath();
-    },
-    _drawGeometry(ctx, geom) {
-      if (!geom) return;
-      if (geom.type === 'Polygon') {
-        if (geom.coordinates[0]) this._drawRing(ctx, geom.coordinates[0]);
-      } else if (geom.type === 'MultiPolygon') {
-        for (const poly of geom.coordinates) {
-          if (poly[0]) this._drawRing(ctx, poly[0]);
-        }
-      }
-    },
-    _redraw() {
-      if (!this._map || !this._canvas || !this._ctx) return;
-      const size = this._map.getSize();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const topLeft = this._map.containerPointToLayerPoint([0, 0]);
-      L.DomUtil.setPosition(this._canvas, topLeft);
-      this._canvas.width = Math.max(1, Math.round(size.x * dpr));
-      this._canvas.height = Math.max(1, Math.round(size.y * dpr));
-      this._canvas.style.width = `${size.x}px`;
-      this._canvas.style.height = `${size.y}px`;
-
-      const ctx = this._ctx;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size.x, size.y);
-
-      const z = this._map.getZoom();
-      // Lebih tegas di zoom makro agar DKI mencolok; sedikit longgar saat zoom bangunan (>= 14)
-      const maskAlpha = z >= 15 ? 0.44 : z >= 14 ? 0.52 : 0.68;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgba(2, 13, 29, ${maskAlpha})`;
-      ctx.fillRect(0, 0, size.x, size.y);
-
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = '#000000';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (const fc of featureCollections) {
-        if (!fc?.features) continue;
-        for (const f of fc.features) {
-          this._drawGeometry(ctx, f.geometry);
-        }
-      }
-      ctx.fill();
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    },
-  });
-  return new MaskLayer();
-}
-
-/**
- * Inisialisasi peta latar blur non-interaktif yang selalu sinkron dengan peta utama.
- */
-function initBlurredMapBackdrop(L, container, initialBasemap) {
-  if (!container) return null;
-  container.innerHTML = '';
-
-  const bgMap = L.map(container, {
-    center: [-6.2088, 106.8456],
-    zoom: 10,
-    minZoom: 8,
-    maxZoom: 16,
-    zoomControl: false,
-    attributionControl: false,
-    dragging: false,
-    scrollWheelZoom: false,
-    doubleClickZoom: false,
-    boxZoom: false,
-    keyboard: false,
-    touchZoom: false,
-    tap: false,
-  });
-
-  const bgSat = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 16 }
-  );
-  const bgDark = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 16 }
-  );
-  bgSat.on('tileerror', () => {});
-  bgDark.on('tileerror', () => {});
-
-  const setBasemap = (mode) => {
-    if (mode === 'dark') {
-      if (bgMap.hasLayer(bgSat)) bgMap.removeLayer(bgSat);
-      if (!bgMap.hasLayer(bgDark)) bgDark.addTo(bgMap);
-    } else {
-      if (bgMap.hasLayer(bgDark)) bgMap.removeLayer(bgDark);
-      if (!bgMap.hasLayer(bgSat)) bgSat.addTo(bgMap);
-    }
-  };
-  setBasemap(initialBasemap);
-
-  return {
-    sync(center, zoom) {
-      const targetZoom = Math.max(9, Math.min(15, zoom - 1));
-      bgMap.setView(center, targetZoom, { animate: true, duration: 0.55 });
-    },
-    setBasemap,
-    invalidate() {
-      bgMap.invalidateSize({ animate: false });
-    },
-  };
-}
-
-export function createJakartaMap({
-  viewport,
-  bgBackdropContainer = null,
+export function createCityLightMap({
+  canvas,
   kelurahanGeojson,
   kotaOverlayGeojson,
+  contextLinesGeojson,
   regionMetrics,
   spatialWeights,
   spatialAnalysis = null,
-  selectedKodeKel = '31.71.06.1001',
-  filterKota = 'all',
-  metricKey = 'kelengkapan',
-  searchQuery = '',
-  basemap = 'satellite',
+  metricKey = 'harga',
+  selectedKodeKel = null,
+  formatValue,
   onSelect,
   onHover,
 }) {
-  const L = window.L;
-  if (!L) {
-    viewport.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-secondary);">Leaflet gagal dimuat dari CDN.</div>';
-    return null;
-  }
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let currentMetrics = regionMetrics;
   let currentAnalysis = spatialAnalysis;
-  let currentSelected = selectedKodeKel;
-  let currentKota = filterKota;
   let currentMetric = metricKey;
-  let currentQuery = searchQuery.trim().toLowerCase();
-  let currentBasemap = basemap;
+  let selectedKode = selectedKodeKel;
+  let hoveredKode = null;
   let metricByKode = new Map(currentMetrics.kelurahan.map((k) => [k.kode_kel, k]));
 
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const backdrop = initBlurredMapBackdrop(L, bgBackdropContainer, currentBasemap);
-
-  viewport.innerHTML = '';
-  const mapDiv = document.createElement('div');
-  mapDiv.style.width = '100%';
-  mapDiv.style.height = '100%';
-  viewport.appendChild(mapDiv);
-
-  const zoomBadge = document.createElement('div');
-  zoomBadge.className = 'map-zoom-badge';
-  zoomBadge.textContent = 'Zoom 11 · Satelit';
-  viewport.appendChild(zoomBadge);
-
-  const map = L.map(mapDiv, {
-    center: [-6.2088, 106.8456],
-    zoom: 11,
-    minZoom: 9,
-    maxZoom: 19,
-    zoomControl: true,
-    preferCanvas: false,
-    attributionControl: true,
+  // Praproyeksi seluruh poligon & konteks sekali saat boot
+  const kelItems = kelurahanGeojson.features.map((f) => {
+    const p = f.properties;
+    const { path, bbox } = buildPolygonPath(f.geometry);
+    const [cx, cy] = toWorld(p.lng, p.lat);
+    return { kode: p.kode_kel, props: p, path, bbox, cx, cy, isKep: p.wilayah_id === 'kep_seribu' };
   });
+  const kelByKode = new Map(kelItems.map((it) => [it.kode, it]));
 
-  // Pane berurutan: tile -> mask spotlight -> poligon kelurahan -> batas glow DKI -> label -> busur spasial
-  map.createPane('maskPane');
-  map.getPane('maskPane').style.zIndex = '390';
-  map.getPane('maskPane').style.pointerEvents = 'none';
+  const kotaOverlayPaths = (kotaOverlayGeojson?.features || []).map((f) => buildPolygonPath(f.geometry).path);
 
-  map.createPane('kotaOverlayPane');
-  map.getPane('kotaOverlayPane').style.zIndex = '430';
-  map.getPane('kotaOverlayPane').style.pointerEvents = 'none';
+  const transitLines = [];
+  const arteryLines = [];
+  for (const f of contextLinesGeojson?.features || []) {
+    const p2d = buildLinePath(f.geometry);
+    if (f.properties?.k === 't') transitLines.push(p2d);
+    else arteryLines.push(p2d);
+  }
 
-  map.createPane('labelsPane');
-  map.getPane('labelsPane').style.zIndex = '450';
-  map.getPane('labelsPane').style.pointerEvents = 'none';
+  const mainlandItems = kelItems.filter((k) => !k.isKep);
+  const mainlandClipPath = new Path2D();
+  for (let i = 0; i < mainlandItems.length; i += 1) {
+    mainlandClipPath.addPath(mainlandItems[i].path);
+  }
 
-  map.createPane('arcsPane');
-  map.getPane('arcsPane').style.zIndex = '465';
-  map.getPane('arcsPane').style.pointerEvents = 'none';
+  const mainlandBbox = unionBbox(mainlandItems);
+  const kepBbox = unionBbox(kelItems.filter((k) => k.isKep));
+  const fullBbox = unionBbox(kelItems);
 
-  const satLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { attribution: 'Esri, Maxar, Earthstar Geographics', maxZoom: 19, maxNativeZoom: 18 }
-  );
-  const satLabelsLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 19, maxNativeZoom: 18, opacity: 0.9, pane: 'labelsPane' }
-  );
-  const satRoadsLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 19, maxNativeZoom: 18, opacity: 0.48, pane: 'labelsPane' }
-  );
-  const darkLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    { attribution: 'Esri, HERE, Garmin, OpenStreetMap', maxZoom: 16 }
-  );
-  const darkLabelsLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 16, opacity: 0.92, pane: 'labelsPane' }
-  );
+  // State viewport & kamera dalam koordinat dunia
+  let width = 800;
+  let height = 600;
+  let dpr = 1;
+  let cam = { cx: 0, cy: 0, scale: 1 };
+  let minScale = 1;
+  let maxScale = 10000;
+  let animRaf = null;
+  let needsRender = false;
+  let currentScale = { minPos: 0, maxPos: 1, minNeg: 0, hasNeg: false, hasData: false };
+  let currentScope = 'mainland'; // 'mainland' | 'kep_seribu'
 
-  [satLayer, satLabelsLayer, satRoadsLayer, darkLayer, darkLabelsLayer].forEach((tl) => {
-    tl.on('tileerror', () => {});
-  });
-
-  function applyBasemap(nextMode) {
-    currentBasemap = nextMode;
-    const tilePane = map.getPane('tilePane');
-    if (nextMode === 'dark') {
-      [satLayer, satLabelsLayer, satRoadsLayer].forEach((l) => map.hasLayer(l) && map.removeLayer(l));
-      [darkLayer, darkLabelsLayer].forEach((l) => !map.hasLayer(l) && l.addTo(map));
-      if (tilePane) tilePane.classList.remove('is-satellite');
-    } else {
-      [darkLayer, darkLabelsLayer].forEach((l) => map.hasLayer(l) && map.removeLayer(l));
-      [satLayer, satLabelsLayer, satRoadsLayer].forEach((l) => !map.hasLayer(l) && l.addTo(map));
-      if (tilePane) tilePane.classList.add('is-satellite');
+  function computeColorScale() {
+    if (currentMetric === 'lisa') {
+      return { minPos: 0, maxPos: 1, minNeg: 0, hasNeg: false, hasData: Boolean(currentAnalysis?.status === 'aktif') };
     }
-    backdrop?.setBasemap(nextMode);
-    updateZoomBadge();
-  }
-
-  function updateZoomBadge() {
-    const z = map.getZoom();
-    const label = currentBasemap === 'dark' ? 'Malam' : 'Satelit';
-    const detail = z >= 16 ? ' · Bangunan' : z >= 14 ? ' · Kelurahan' : '';
-    zoomBadge.textContent = `Z${z} · ${label}${detail}`;
-  }
-
-  // Pasang Inverse Spotlight Mask agar DKI Jakarta mencolok kontras dari provinsi lain
-  createJakartaMaskLayer(L, [kelurahanGeojson, kotaOverlayGeojson]).addTo(map);
-
-  // Garis batas DKI bercahaya (#D3F4FF) agar kontras terhadap area luar yang gelap
-  if (kotaOverlayGeojson?.features?.length) {
-    L.geoJSON(kotaOverlayGeojson, {
-      pane: 'kotaOverlayPane',
-      interactive: false,
-      style: {
-        color: '#D3F4FF',
-        weight: 1.8,
-        opacity: 0.85,
-        fillOpacity: 0,
-      },
-    }).addTo(map);
-  }
-
-  const layerByKode = new Map();
-  L.geoJSON(kelurahanGeojson, {
-    style: () => ({ weight: 0.65, opacity: 0.45, fillOpacity: 0.1 }),
-    onEachFeature: (feature, layer) => {
-      const p = feature.properties;
-      layerByKode.set(p.kode_kel, layer);
-
-      layer.on('mouseover', () => {
-        const item = metricByKode.get(p.kode_kel);
-        const swItem = spatialWeights?.kelurahan?.[p.kode_kel];
-        const lisaItem = currentAnalysis?.lisaByKode?.[p.kode_kel] || null;
-        const val = metricValueFor(item, swItem, lisaItem, currentMetric);
-        layer.setStyle({ weight: 2.2, color: '#F88A01', opacity: 1 });
-        if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) layer.bringToFront();
-        onHover?.(item, currentMetric, formatMetricLabel(val, currentMetric), swItem, lisaItem);
-      });
-
-      layer.on('mouseout', () => {
-        restyleSingle(p.kode_kel);
-        onHover?.(null, currentMetric, '', null, null);
-      });
-
-      layer.on('click', () => {
-        currentSelected = p.kode_kel;
-        restyleAll();
-        drawNeighborArcs();
-        focusKelurahan(p.kode_kel);
-        onSelect?.(p.kode_kel);
-      });
-    },
-  }).addTo(map);
-
-  const arcsGroup = L.layerGroup().addTo(map);
-
-  function computeRange() {
-    if (currentMetric === 'lisa') return { minV: 0, maxV: 1 };
-    const scopeList =
-      currentKota === 'all'
-        ? currentMetrics.kelurahan
-        : currentMetrics.kelurahan.filter((k) => k.wilayah_id === currentKota);
+    const posVals = [];
+    const negVals = [];
     const lisaByKode = currentAnalysis?.lisaByKode || {};
-    const vals = scopeList
-      .map((k) =>
-        metricValueFor(k, spatialWeights?.kelurahan?.[k.kode_kel], lisaByKode[k.kode_kel], currentMetric)
-      )
-      .filter((v) => v !== null && v !== undefined && !(currentMetric === 'kelengkapan' && v <= 0));
-    return { minV: vals.length ? Math.min(...vals) : 0, maxV: vals.length ? Math.max(...vals) : 1 };
+    for (const k of currentMetrics.kelurahan) {
+      const v = getMetricValue(k, lisaByKode[k.kode_kel], currentMetric);
+      if (v === null || v === undefined || Number.isNaN(Number(v))) continue;
+      const n = Number(v);
+      if (n < 0) negVals.push(n);
+      else posVals.push(n);
+    }
+    return {
+      minPos: posVals.length ? Math.min(...posVals) : 0,
+      maxPos: posVals.length ? Math.max(...posVals) : 0,
+      minNeg: negVals.length ? Math.min(...negVals) : 0,
+      hasNeg: negVals.length > 0,
+      hasData: posVals.length > 0 || negVals.length > 0,
+    };
   }
 
-  let currentRange = { minV: 0, maxV: 1 };
-  let currentNeighborSet = new Set();
-
-  function restyleSingle(kodeKel) {
-    const layer = layerByKode.get(kodeKel);
-    if (!layer) return;
-    const p = layer.feature.properties;
-    const item = metricByKode.get(kodeKel);
-    const swItem = spatialWeights?.kelurahan?.[kodeKel];
-    const lisaItem = currentAnalysis?.lisaByKode?.[kodeKel] || null;
-    const val = metricValueFor(item, swItem, lisaItem, currentMetric);
-
-    const isSelected = kodeKel === currentSelected;
-    const isNeighbor = !isSelected && currentNeighborSet.has(kodeKel);
-    const q = currentQuery;
-    const isMatch = !q || p.nama_kel.toLowerCase().includes(q) || p.nama_kec.toLowerCase().includes(q) || p.kode_kel.toLowerCase().includes(q);
-    const inKota = currentKota === 'all' || p.wilayah_id === currentKota;
-
-    const z = map.getZoom();
-    const fillColor = q && isMatch ? '#F88A01' : fillForValue(val, currentRange.minV, currentRange.maxV, currentMetric);
-
-    let baseFillOp = currentMetric === 'kelengkapan' && val <= 0 ? 0.04 : 0.34;
-    if (currentMetric === 'lisa' && val === 'NS') baseFillOp = 0.18;
-    if (z >= 15) baseFillOp = Math.min(baseFillOp, 0.14);
-    if (isSelected && z >= 14) baseFillOp = 0.08;
-    if (!inKota || (q && !isMatch)) baseFillOp = 0.02;
-
-    const strokeColor = isSelected
-      ? '#F88A01'
-      : isNeighbor
-        ? '#D3F4FF'
-        : q && isMatch
-          ? '#F88A01'
-          : 'rgba(211, 244, 255, 0.40)';
-    const weight = isSelected ? 2.8 : isNeighbor ? 1.5 : q && isMatch ? 1.6 : 0.55;
-    const opacity = !inKota || (q && !isMatch) ? 0.16 : isSelected || isNeighbor ? 0.98 : 0.55;
-
-    layer.setStyle({ fillColor, fillOpacity: baseFillOp, color: strokeColor, weight, opacity });
+  function fitTargetForBbox(bbox, padFactor = 0.88) {
+    const bw = Math.max(1e-5, bbox[2] - bbox[0]);
+    const bh = Math.max(1e-5, bbox[3] - bbox[1]);
+    // Sisakan ruang kecil agar kontrol melayang tidak menumpuk poligon
+    const availW = Math.max(120, width - 48);
+    const availH = Math.max(120, height - 92);
+    const s = Math.min(availW / bw, availH / bh) * padFactor;
+    return {
+      cx: (bbox[0] + bbox[2]) / 2,
+      cy: (bbox[1] + bbox[3]) / 2,
+      scale: Math.max(minScale, Math.min(maxScale, s)),
+    };
   }
 
-  function restyleAll() {
-    currentRange = computeRange();
-    const selSw = spatialWeights?.kelurahan?.[currentSelected];
-    currentNeighborSet = new Set((selSw?.tetangga || []).map((e) => e[0]));
-    for (const kode of layerByKode.keys()) restyleSingle(kode);
-    const selLayer = layerByKode.get(currentSelected);
-    if (selLayer) selLayer.bringToFront();
+  function clampCamera(target) {
+    const padX = (fullBbox[2] - fullBbox[0]) * 0.12;
+    const padY = (fullBbox[3] - fullBbox[1]) * 0.12;
+    const s = Math.max(minScale, Math.min(maxScale, target.scale));
+    const cx = Math.max(fullBbox[0] - padX, Math.min(fullBbox[2] + padX, target.cx));
+    const cy = Math.max(fullBbox[1] - padY, Math.min(fullBbox[3] + padY, target.cy));
+    return { cx, cy, scale: s };
   }
 
-  function drawNeighborArcs() {
-    arcsGroup.clearLayers();
-    const selSw = spatialWeights?.kelurahan?.[currentSelected];
-    if (!selSw || currentQuery) return;
-    const selPrice = metricByKode.get(currentSelected)?.median_harga_m2_idr ?? null;
+  function worldToScreen(wx, wy) {
+    return [width / 2 + (wx - cam.cx) * cam.scale, height / 2 + (wy - cam.cy) * cam.scale];
+  }
 
-    const edges = (selSw.tetangga || []).slice(0, 8);
-    for (const [nbrKode] of edges) {
-      const nbrSw = spatialWeights?.kelurahan?.[nbrKode];
-      if (!nbrSw) continue;
-      const nbrPrice = metricByKode.get(nbrKode)?.median_harga_m2_idr ?? null;
-      let color = '#F88A01';
-      if (selPrice && nbrPrice) {
-        if (nbrPrice > selPrice * 1.01) color = '#D3F4FF';
-        else if (nbrPrice < selPrice * 0.99) color = '#D71432';
+  function screenToWorld(sx, sy) {
+    return [cam.cx + (sx - width / 2) / cam.scale, cam.cy + (sy - height / 2) / cam.scale];
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    width = Math.max(100, rect.width);
+    height = Math.max(100, rect.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    const fullFit = Math.min(
+      (width - 40) / Math.max(1e-5, fullBbox[2] - fullBbox[0]),
+      (height - 70) / Math.max(1e-5, fullBbox[3] - fullBbox[1])
+    );
+    const mainFit = Math.min(
+      (width - 40) / Math.max(1e-5, mainlandBbox[2] - mainlandBbox[0]),
+      (height - 90) / Math.max(1e-5, mainlandBbox[3] - mainlandBbox[1])
+    );
+    minScale = fullFit * 0.92;
+    maxScale = mainFit * 16;
+  }
+
+  function draw() {
+    needsRender = false;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#070B14';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.cx, -cam.cy);
+
+    const invS = 1 / cam.scale;
+    const hasSelection = Boolean(selectedKode && kelByKode.has(selectedKode));
+    const lisaByKode = currentAnalysis?.lisaByKode || {};
+    const selectedSw = hasSelection ? spatialWeights?.kelurahan?.[selectedKode] : null;
+    const neighborSet = new Set((selectedSw?.tetangga || []).map((e) => e[0]));
+
+    // 1. Poligon 267 kelurahan
+    for (let i = 0; i < kelItems.length; i += 1) {
+      const it = kelItems[i];
+      if (it.kode === selectedKode) continue; // digambar paling atas dengan glow tipis
+      const m = metricByKode.get(it.kode);
+      const val = getMetricValue(m, lisaByKode[it.kode], currentMetric);
+      const fill = colorForValue(val, currentScale, currentMetric);
+
+      ctx.globalAlpha = hasSelection ? (neighborSet.has(it.kode) ? 0.55 : 0.25) : 1;
+      ctx.fillStyle = fill || '#0D1424';
+      ctx.fill(it.path);
+
+      ctx.lineWidth = (it.kode === hoveredKode ? 1.3 : 0.65) * invS;
+      ctx.strokeStyle =
+        it.kode === hoveredKode
+          ? '#EAEEF6'
+          : hasSelection && neighborSet.has(it.kode)
+            ? 'rgba(255, 181, 71, 0.55)'
+            : '#24304D';
+      ctx.stroke(it.path);
+    }
+
+    // 2. Konteks ringan lokal: arteri utama & jalur MRT/LRT (terpotong rapi di batas DKI)
+    ctx.save();
+    ctx.clip(mainlandClipPath);
+    ctx.globalAlpha = hasSelection ? 0.28 : 0.85;
+    if (arteryLines.length) {
+      ctx.strokeStyle = 'rgba(163, 174, 198, 0.14)';
+      ctx.lineWidth = 0.8 * invS;
+      for (let i = 0; i < arteryLines.length; i += 1) ctx.stroke(arteryLines[i]);
+    }
+    if (transitLines.length) {
+      ctx.strokeStyle = 'rgba(92, 200, 215, 0.28)';
+      ctx.lineWidth = 1.15 * invS;
+      for (let i = 0; i < transitLines.length; i += 1) ctx.stroke(transitLines[i]);
+    }
+    ctx.restore();
+
+    // 3. Batas 6 kota administrasi tipis
+    ctx.globalAlpha = hasSelection ? 0.35 : 0.72;
+    ctx.strokeStyle = '#334263';
+    ctx.lineWidth = 1.0 * invS;
+    for (let i = 0; i < kotaOverlayPaths.length; i += 1) ctx.stroke(kotaOverlayPaths[i]);
+
+    // 4. Kelurahan terpilih: 1 glow garis blur tipis + outline --lamp 1,5px + garis tetangga
+    if (hasSelection) {
+      const sel = kelByKode.get(selectedKode);
+      const m = metricByKode.get(selectedKode);
+      const val = getMetricValue(m, lisaByKode[selectedKode], currentMetric);
+      const fill = colorForValue(val, currentScale, currentMetric);
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = fill || '#1A2640';
+      ctx.fill(sel.path);
+
+      // Satu layer glow garis blur tipis sesuai spesifikasi
+      ctx.save();
+      ctx.shadowColor = 'rgba(255, 181, 71, 0.65)';
+      ctx.shadowBlur = 9;
+      ctx.strokeStyle = '#FFB547';
+      ctx.lineWidth = 1.6 * invS;
+      ctx.stroke(sel.path);
+      ctx.restore();
+
+      // Garis tipis penghubung tetangga Queen/k-NN
+      if (selectedSw && !sel.isKep) {
+        ctx.save();
+        ctx.setLineDash([3 * invS, 3 * invS]);
+        ctx.strokeStyle = 'rgba(255, 181, 71, 0.50)';
+        ctx.lineWidth = 0.95 * invS;
+        for (const [nbrKode] of selectedSw.tetangga.slice(0, 8)) {
+          const nbr = kelByKode.get(nbrKode);
+          if (!nbr || nbr.isKep) continue;
+          ctx.beginPath();
+          ctx.moveTo(sel.cx, sel.cy);
+          ctx.lineTo(nbr.cx, nbr.cy);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      L.polyline(curvedArcLatLngs(selSw.lat, selSw.lng, nbrSw.lat, nbrSw.lng), {
-        pane: 'arcsPane', color, weight: 1.75, opacity: 0.9, dashArray: '5 4', interactive: false,
-      }).addTo(arcsGroup);
-      L.circleMarker([nbrSw.lat, nbrSw.lng], {
-        pane: 'arcsPane', radius: 3.2, fillColor: color, fillOpacity: 1, color: '#020D1D', weight: 1, interactive: false,
-      }).addTo(arcsGroup);
     }
 
-    L.circleMarker([selSw.lat, selSw.lng], {
-      pane: 'arcsPane', radius: 5, fillColor: '#D3F4FF', fillOpacity: 1, color: '#F88A01', weight: 2, interactive: false,
-    }).addTo(arcsGroup);
-  }
-
-  function focusKelurahan(kodeKel, maxZoom = 17) {
-    const layer = layerByKode.get(kodeKel);
-    if (!layer) return;
-    const bounds = layer.getBounds();
-    if (!bounds.isValid()) return;
-    if (reduceMotion) map.fitBounds(bounds, { padding: [36, 36], maxZoom });
-    else map.flyToBounds(bounds, { padding: [36, 36], maxZoom, duration: 0.8 });
-  }
-
-  function focusKota(kotaId) {
-    if (kotaId === 'all') { resetView(); return; }
-    const group = [];
-    for (const layer of layerByKode.values()) {
-      if (layer.feature.properties.wilayah_id === kotaId) group.push(layer);
+    // 5. Hover outline tajam di paling atas bila bukan kelurahan terpilih
+    if (hoveredKode && hoveredKode !== selectedKode) {
+      const h = kelByKode.get(hoveredKode);
+      if (h) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#EAEEF6';
+        ctx.lineWidth = 1.35 * invS;
+        ctx.stroke(h.path);
+      }
     }
-    if (!group.length) return;
-    const bounds = L.featureGroup(group).getBounds();
-    if (reduceMotion) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
-    else map.flyToBounds(bounds, { padding: [24, 24], maxZoom: 14, duration: 0.75 });
+
+    ctx.restore();
   }
 
-  function resetView() {
-    if (reduceMotion) map.fitBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12] });
-    else map.flyToBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12], duration: 0.7 });
+  function scheduleDraw() {
+    if (needsRender) return;
+    needsRender = true;
+    requestAnimationFrame(draw);
   }
 
-  map.on('moveend zoomend', () => {
-    updateZoomBadge();
-    restyleAll();
-    backdrop?.sync(map.getCenter(), map.getZoom());
+  function cancelAnim() {
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = null;
+    }
+  }
+
+  function animateCamera(rawTarget, durationMs = 950) {
+    cancelAnim();
+    const target = clampCamera(rawTarget);
+    if (reduceMotion || durationMs <= 0) {
+      cam = target;
+      scheduleDraw();
+      return;
+    }
+    const start = { ...cam };
+    const t0 = performance.now();
+    const step = (now) => {
+      const u = Math.min(1, (now - t0) / durationMs);
+      const e = easeCity(u);
+      cam = {
+        cx: start.cx + (target.cx - start.cx) * e,
+        cy: start.cy + (target.cy - start.cy) * e,
+        scale: start.scale + (target.scale - start.scale) * e,
+      };
+      draw();
+      if (u < 1) animRaf = requestAnimationFrame(step);
+      else animRaf = null;
+    };
+    animRaf = requestAnimationFrame(step);
+  }
+
+  function hitTest(sx, sy) {
+    const [wx, wy] = screenToWorld(sx, sy);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = kelItems.length - 1; i >= 0; i -= 1) {
+      const it = kelItems[i];
+      const b = it.bbox;
+      if (wx < b[0] || wx > b[2] || wy < b[1] || wy > b[3]) continue;
+      if (ctx.isPointInPath(it.path, wx, wy)) return it;
+    }
+    return null;
+  }
+
+  // ---------- Interaksi Pointer (Drag, Click, Wheel, Pinch) ----------
+  let dragging = false;
+  let moved = false;
+  let dragStart = { x: 0, y: 0, cx: 0, cy: 0 };
+  const pointers = new Map();
+  let lastPinchDist = null;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    cancelAnim();
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      dragging = true;
+      moved = false;
+      dragStart = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy };
+      canvas.classList.add('is-grabbing');
+    } else if (pointers.size === 2) {
+      const [p1, p2] = Array.from(pointers.values());
+      lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      moved = true;
+    }
   });
 
-  applyBasemap(currentBasemap);
-  map.fitBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12] });
-  restyleAll();
-  drawNeighborArcs();
-  backdrop?.sync(map.getCenter(), map.getZoom());
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (pointers.size === 2) {
+      const [p1, p2] = Array.from(pointers.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      if (lastPinchDist && dist > 10) {
+        const factor = dist / lastPinchDist;
+        const midX = (p1.x + p2.x) / 2 - rect.left;
+        const midY = (p1.y + p2.y) / 2 - rect.top;
+        const [wx, wy] = screenToWorld(midX, midY);
+        const nextScale = Math.max(minScale, Math.min(maxScale, cam.scale * factor));
+        cam = clampCamera({
+          cx: wx - (midX - width / 2) / nextScale,
+          cy: wy - (midY - height / 2) / nextScale,
+          scale: nextScale,
+        });
+        scheduleDraw();
+      }
+      lastPinchDist = dist;
+      return;
+    }
+
+    if (dragging) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      cam = clampCamera({
+        cx: dragStart.cx - dx / cam.scale,
+        cy: dragStart.cy - dy / cam.scale,
+        scale: cam.scale,
+      });
+      scheduleDraw();
+      onHover?.(null, 0, 0, '');
+      return;
+    }
+
+    const hit = hitTest(sx, sy);
+    const nextHover = hit ? hit.kode : null;
+    if (nextHover !== hoveredKode) {
+      hoveredKode = nextHover;
+      canvas.classList.toggle('is-pointer', Boolean(hoveredKode));
+      scheduleDraw();
+    }
+    if (hit) {
+      const m = metricByKode.get(hit.kode);
+      const val = getMetricValue(m, currentAnalysis?.lisaByKode?.[hit.kode], currentMetric);
+      onHover?.(m, sx, sy, formatValue ? formatValue(val, currentMetric) : String(val ?? 'Belum tersedia'));
+    } else {
+      onHover?.(null, sx, sy, '');
+    }
+  });
+
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinchDist = null;
+    if (!dragging || pointers.size > 0) return;
+    dragging = false;
+    canvas.classList.remove('is-grabbing');
+    if (!moved) {
+      const rect = canvas.getBoundingClientRect();
+      const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit) {
+        selectKelurahan(hit.kode, true);
+        onSelect?.(hit.kode);
+      } else if (selectedKode) {
+        resetView(true);
+        onSelect?.(null);
+      }
+    }
+  };
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', () => {
+    if (hoveredKode) {
+      hoveredKode = null;
+      canvas.classList.remove('is-pointer');
+      scheduleDraw();
+    }
+    onHover?.(null, 0, 0, '');
+  });
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      cancelAnim();
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const [wx, wy] = screenToWorld(sx, sy);
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      const nextScale = Math.max(minScale, Math.min(maxScale, cam.scale * factor));
+      cam = clampCamera({
+        cx: wx - (sx - width / 2) / nextScale,
+        cy: wy - (sy - height / 2) / nextScale,
+        scale: nextScale,
+      });
+      scheduleDraw();
+    },
+    { passive: false }
+  );
+
+  canvas.addEventListener('dblclick', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit) {
+      selectKelurahan(hit.kode, true);
+      onSelect?.(hit.kode);
+    } else {
+      zoomBy(1.6);
+    }
+  });
+
+  function selectKelurahan(kode, animate = true) {
+    selectedKode = kode;
+    const it = kode ? kelByKode.get(kode) : null;
+    if (!it) {
+      scheduleDraw();
+      return;
+    }
+    currentScope = it.isKep ? 'kep_seribu' : 'mainland';
+    const target = fitTargetForBbox(it.bbox, 0.42);
+    animateCamera(target, animate ? 950 : 0);
+  }
+
+  function resetView(animate = true) {
+    selectedKode = null;
+    currentScope = 'mainland';
+    animateCamera(fitTargetForBbox(mainlandBbox, 0.90), animate ? 900 : 0);
+  }
+
+  function focusKepSeribu() {
+    selectedKode = null;
+    currentScope = 'kep_seribu';
+    animateCamera(fitTargetForBbox(kepBbox, 0.85), 950);
+  }
+
+  function zoomBy(factor) {
+    animateCamera({ cx: cam.cx, cy: cam.cy, scale: cam.scale * factor }, 240);
+  }
+
+  // Inisialisasi awal tanpa animasi
+  resize();
+  currentScale = computeColorScale();
+  cam = clampCamera(fitTargetForBbox(mainlandBbox, 0.90));
+  if (selectedKode && kelByKode.has(selectedKode)) {
+    const it = kelByKode.get(selectedKode);
+    currentScope = it.isKep ? 'kep_seribu' : 'mainland';
+    cam = clampCamera(fitTargetForBbox(it.bbox, 0.42));
+  }
+  draw();
+
+  const onResize = () => {
+    const prevSelected = selectedKode;
+    resize();
+    if (prevSelected && kelByKode.has(prevSelected)) {
+      cam = clampCamera(fitTargetForBbox(kelByKode.get(prevSelected).bbox, 0.42));
+    } else {
+      cam = clampCamera(fitTargetForBbox(currentScope === 'kep_seribu' ? kepBbox : mainlandBbox, 0.88));
+    }
+    draw();
+  };
+  window.addEventListener('resize', onResize, { passive: true });
 
   return {
-    setMetric(m) { currentMetric = m; restyleAll(); },
-    setKota(kotaId) { currentKota = kotaId; restyleAll(); focusKota(kotaId); },
-    setQuery(q) {
-      currentQuery = (q || '').trim().toLowerCase();
-      restyleAll();
-      drawNeighborArcs();
-      if (currentQuery.length >= 3) {
-        const matches = [];
-        for (const layer of layerByKode.values()) {
-          const p = layer.feature.properties;
-          if (p.nama_kel.toLowerCase().includes(currentQuery) || p.nama_kec.toLowerCase().includes(currentQuery)) {
-            matches.push(layer);
-          }
-        }
-        if (matches.length === 1) focusKelurahan(matches[0].feature.properties.kode_kel, 16);
-      }
+    setMetric(m) {
+      currentMetric = m;
+      currentScale = computeColorScale();
+      scheduleDraw();
+      return currentScale;
     },
-    setSelected(kode, { zoomIn = false } = {}) {
-      currentSelected = kode;
-      restyleAll();
-      drawNeighborArcs();
-      if (zoomIn) focusKelurahan(kode, 17);
-    },
-    focusSelected() { focusKelurahan(currentSelected, 17); },
-    setBasemap(mode) { applyBasemap(mode); restyleAll(); },
-    resetView,
     setData(nextMetrics, nextAnalysis) {
       currentMetrics = nextMetrics;
       currentAnalysis = nextAnalysis;
       metricByKode = new Map(currentMetrics.kelurahan.map((k) => [k.kode_kel, k]));
-      restyleAll();
-      drawNeighborArcs();
+      currentScale = computeColorScale();
+      scheduleDraw();
+      return currentScale;
     },
-    invalidateSize() {
-      map.invalidateSize({ animate: false });
-      backdrop?.invalidate();
+    selectKelurahan,
+    resetView,
+    focusKepSeribu,
+    zoomBy,
+    getScale() { return currentScale; },
+    getScope() { return currentScope; },
+    resize: onResize,
+    destroy() {
+      cancelAnim();
+      window.removeEventListener('resize', onResize);
     },
-    rerender() { restyleAll(); drawNeighborArcs(); },
   };
 }

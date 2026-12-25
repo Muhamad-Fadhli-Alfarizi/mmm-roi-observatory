@@ -1,608 +1,310 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jakarta Asset ROI — Observatorium Spasial &amp; Kalkulator ROI</title>
-  <meta name="description" content="Observatorium data terbuka dan kalkulator ROI properti residensial pada skala 267 kelurahan di DKI Jakarta dengan peta satelit interaktif, analisis autokorelasi spasial (Moran's I &amp; LISA), dan simulasi Monte Carlo." />
-  <meta name="author" content="Muhamad Fadhli Alfarizi" />
-  <meta name="theme-color" content="#020D1D" />
-
-  <!-- Open Graph & Social Card -->
+  <title>Jakarta Property ROI Observatory</title>
+  <meta name="description" content="Observatorium properti residensial DKI Jakarta (267 kelurahan) — tema City Light, peta vektor lokal, data resmi BI SHPR, dan kalkulator ROI Monte Carlo." />
+  <meta name="theme-color" content="#070B14" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="id_ID" />
-  <meta property="og:title" content="Jakarta Asset ROI — Night City Observatory" />
-  <meta property="og:description" content="Peta satelit zoom-detail 267 kelurahan DKI Jakarta, autokorelasi spasial Moran's I &amp; LISA, dan kalkulator ROI berbasis BI SHPR + Perda DKI 1/2024." />
+  <meta property="og:title" content="Jakarta Property ROI Observatory" />
+  <meta property="og:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
   <meta property="og:url" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/" />
   <meta property="og:image" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/og-image.svg" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Jakarta Asset ROI" />
-  <meta name="twitter:description" content="Evaluasi ROI properti residensial Jakarta dengan peta satelit 267 kelurahan, analisis spasial, dan simulasi Monte Carlo P10/P50/P90." />
-
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23040711' stroke='%2338BDF8' stroke-width='2.5'/%3E%3Cpath d='M16 46V28l16-12 16 12v18H16z' fill='none' stroke='%2338BDF8' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='27' y='34' width='10' height='12' rx='2' fill='%23FBBF24'/%3E%3C/svg%3E" />
-
-  <!-- Embed Mode Detection -->
-  <script>
-    (function () {
-      try {
-        var params = new URLSearchParams(window.location.search);
-        if (window.self !== window.top || params.get('embed') === '1') {
-          document.documentElement.classList.add('is-embedded');
-        }
-      } catch (e) {}
-    })();
-  </script>
-
-  <!-- Tipografi Baru: Space Grotesk + IBM Plex Sans + IBM Plex Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Leaflet 1.9.4 (Satellite Interactive Map) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
-
-  <!-- Chart.js 4.4.1 -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-
-  <!-- Styles -->
-  <link rel="stylesheet" href="css/tokens.css?v=6" />
-  <link rel="stylesheet" href="css/base.css?v=6" />
-  <link rel="stylesheet" href="css/components.css?v=6" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%2324304D' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/tokens.css?v=7" />
+  <link rel="stylesheet" href="css/base.css?v=7" />
+  <link rel="stylesheet" href="css/components.css?v=7" />
 </head>
 <body>
-  <!-- Live Blurred Backdrop dari Peta Interaktif (tanpa gambar gedung) -->
-  <div id="bg-map-backdrop" aria-hidden="true">
-    <div id="bg-map-canvas"></div>
-    <div class="bg-map-veil"></div>
-  </div>
-  <a href="#main-content" class="skip-link">Loncat ke konten utama</a>
+  <a href="#side-panel" class="skip-link">Loncat ke panel data</a>
 
-  <!-- ==================== STICKY GLASS TOPBAR ==================== -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#ringkasan" class="brand" id="brand-home" aria-label="Beranda Jakarta Asset ROI">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-            <path d="M4 20V10l8-6 8 6v10H4z" />
-            <rect x="10" y="13" width="4" height="7" rx="1" fill="#FBBF24" stroke="none" />
-          </svg>
-        </span>
-        <span class="brand-title">Jakarta <span>Asset ROI</span></span>
-      </a>
-
-      <nav class="nav-tabs" role="tablist" aria-label="Navigasi bagian observatorium">
-        <button type="button" class="nav-tab" role="tab" id="tab-btn-ringkasan" data-tab="ringkasan" aria-selected="true" aria-controls="panel-ringkasan">
-          <span class="tab-num">01</span><span>Ringkasan</span>
-        </button>
-        <button type="button" class="nav-tab" role="tab" id="tab-btn-wilayah" data-tab="wilayah" aria-selected="false" aria-controls="panel-wilayah">
-          <span class="tab-num">02</span><span>Spasial &amp; Peta</span>
-        </button>
-        <button type="button" class="nav-tab" role="tab" id="tab-btn-kalkulator" data-tab="kalkulator" aria-selected="false" aria-controls="panel-kalkulator">
-          <span class="tab-num">03</span><span>Kalkulator ROI</span>
-        </button>
-        <button type="button" class="nav-tab" role="tab" id="tab-btn-kepercayaan" data-tab="kepercayaan" aria-selected="false" aria-controls="panel-kepercayaan">
-          <span class="tab-num">04</span><span>Data &amp; Model</span>
-        </button>
-      </nav>
-
-      <div class="topbar-actions">
-        <a href="https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory" target="_blank" rel="noopener noreferrer" class="btn btn-icon hide-in-embed" aria-label="Buka repositori GitHub" title="Repositori GitHub">
-          <span data-icon="github" data-icon-size="16"></span>
+  <div class="app-shell">
+    <!-- ==================== TOP BAR (44px) ==================== -->
+    <header class="topbar">
+      <div class="wordmark-wrap">
+        <a href="#" class="wordmark" id="btn-home" aria-label="Jakarta ROI">
+          <span class="wordmark-dot" aria-hidden="true"></span>
+          <span class="wordmark-text">Jakarta ROI</span>
         </a>
-      </div>
-    </div>
-  </header>
-
-  <!-- ==================== MAIN WORKSPACE ==================== -->
-  <main id="main-content" class="app-container">
-    <div id="boot-status" class="boot-banner">Memuat peta satelit DKI Jakarta, data resmi Bank Indonesia SHPR, dan benchmark pasar...</div>
-
-    <!-- ==================== 01 RINGKASAN ==================== -->
-    <section id="panel-ringkasan" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-ringkasan" hidden>
-      <div class="hero-grid">
-        <div class="hero-left">
-          <div class="hero-copy">
-            <h1 class="hero-title">Evaluasi <span>nyata</span> imbal hasil properti Jakarta.</h1>
-            <p class="hero-lead" id="ringkasan-insight">
-              Observatorium pasar primer Bank Indonesia, peta satelit detail 267 kelurahan, dan kalkulator ROI berbasis pajak DKI tanpa angka karangan.
-            </p>
-            <div class="hero-cta-row">
-              <button type="button" class="btn btn-primary" data-jump-tab="wilayah">
-                <span data-icon="map" data-icon-size="14"></span>
-                <span>Eksplorasi Spasial</span>
-              </button>
-              <button type="button" class="btn" data-jump-tab="kalkulator">
-                <span data-icon="calculator" data-icon-size="14"></span>
-                <span>Kalkulator ROI</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="kpi-ledger" id="summary-kpi-grid"></div>
-        </div>
-
-        <!-- Peta Satelit Interaktif Leaflet 267 Kelurahan (Command Bar 1 Baris) -->
-        <div class="map-host" id="map-host-ringkasan">
-          <div class="map-stage" id="jakarta-map-stage">
-            <div class="map-command-bar">
-              <select id="map-kota-filter" class="map-select" aria-label="Filter dan zoom kota administrasi">
-                <option value="all">Semua DKI (267)</option>
-                <option value="jkt_pusat">Jakarta Pusat (44)</option>
-                <option value="jkt_selatan">Jakarta Selatan (65)</option>
-                <option value="jkt_barat">Jakarta Barat (56)</option>
-                <option value="jkt_timur">Jakarta Timur (65)</option>
-                <option value="jkt_utara">Jakarta Utara (31)</option>
-                <option value="kep_seribu">Kep. Seribu (6)</option>
-              </select>
-              <select id="map-metric-select" class="map-select" aria-label="Layer metrik peta">
-                <option value="kelengkapan" selected>Cakupan</option>
-                <option value="tetangga">Tetangga (W)</option>
-                <option value="jarak_cbd">Jarak SCBD</option>
-                <option value="harga">Harga/m²</option>
-                <option value="lisa">Klaster LISA</option>
-              </select>
-              <input type="search" id="map-kel-search" class="map-search" placeholder="Cari kelurahan..." aria-label="Cari kelurahan di peta" />
-              <div class="segmented" role="group" aria-label="Pilih basemap peta">
-                <button type="button" class="seg-btn is-active" data-map-basemap="satellite">Satelit</button>
-                <button type="button" class="seg-btn" data-map-basemap="dark">Malam</button>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-map-reset" title="Kembalikan zoom ke seluruh DKI Jakarta">
-                <span data-icon="rotateCcw" data-icon-size="12"></span><span>Reset</span>
-              </button>
-            </div>
-            <div class="map-viewport" id="jakarta-map-viewport"></div>
-            <div class="map-hover-card" id="map-hover-card" role="status" aria-live="polite"></div>
-            <div class="map-footer">
-              <div class="map-legend" id="map-legend-dynamic"></div>
-              <span class="mono">Esri Imagery · MIT Wilayah 2025</span>
-            </div>
-          </div>
-        </div>
+        <span class="dev-badge" id="dev-badge" hidden>DATA UJI</span>
       </div>
 
-      <!-- 1 Kartu Grafik Terpadu (Switcher Minimalis) -->
-      <article class="card">
-        <div class="subtabs-bar">
-          <div class="subtabs" role="tablist" aria-label="Pilihan grafik ringkasan">
-            <button type="button" class="subtab-btn is-active" data-summary-chart="ihpr">Tren IHPR (2021–2026)</button>
-            <button type="button" class="subtab-btn" data-summary-chart="shpr">Skema &amp; Hambatan BI</button>
-          </div>
-          <div class="card-controls">
-            <div class="segmented" id="ihpr-tipe-group" role="group" aria-label="Tipe rumah IHPR">
-              <button type="button" class="seg-btn is-active" data-ihpr-tipe="total">Total</button>
-              <button type="button" class="seg-btn" data-ihpr-tipe="kecil">Kecil</button>
-              <button type="button" class="seg-btn" data-ihpr-tipe="menengah">Menengah</button>
-              <button type="button" class="seg-btn" data-ihpr-tipe="besar">Besar</button>
-            </div>
-            <div class="segmented" id="shpr-mode-group" role="group" aria-label="Rincian survei BI SHPR" hidden>
-              <button type="button" class="seg-btn is-active" data-shpr-mode="skema">Pembelian</button>
-              <button type="button" class="seg-btn" data-shpr-mode="hambatan">Hambatan</button>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-export-summary-png" title="Unduh PNG">
-              <span data-icon="image" data-icon-size="13"></span><span>PNG</span>
-            </button>
-          </div>
+      <div class="search-shell">
+        <div class="search-input-wrap">
+          <span data-icon="search" data-icon-size="14"></span>
+          <input
+            type="search"
+            id="kel-search"
+            class="search-input"
+            placeholder="Cari kelurahan..."
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-label="Cari kelurahan"
+            aria-expanded="false"
+            aria-controls="kel-listbox"
+            aria-autocomplete="list"
+          />
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
         </div>
-        <div class="subview" id="summary-view-ihpr">
-          <div class="chart-box">
-            <canvas id="chart-ihpr-trend" aria-label="Grafik tren IHPR Jabodebek-Banten dan Nasional"></canvas>
-          </div>
-        </div>
-        <div class="subview" id="summary-view-shpr" hidden>
-          <div class="chart-box">
-            <canvas id="chart-shpr-detail" aria-label="Grafik skema pembelian atau hambatan penjualan BI SHPR"></canvas>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- ==================== 02 SPASIAL & PETA ==================== -->
-    <section id="panel-wilayah" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-wilayah" hidden>
-      <div class="region-grid">
-        <div class="map-host" id="map-host-wilayah"></div>
-
-        <article class="card">
-          <div class="inspector-stack" id="region-inspector"></div>
-        </article>
+        <ul id="kel-listbox" class="search-listbox" role="listbox" aria-label="Hasil pencarian kelurahan" hidden></ul>
       </div>
 
-      <!-- Ruang Kerja Spasial Terpadu (3 Sub-halaman Minimalis) -->
-      <article class="card">
-        <div class="subtabs-bar">
-          <div class="subtabs" role="tablist" aria-label="Sub-tampilan analisis spasial">
-            <button type="button" class="subtab-btn is-active" data-spatial-view="moran">Autokorelasi &amp; Moran</button>
-            <button type="button" class="subtab-btn" data-spatial-view="direktori">Direktori 267 Kelurahan</button>
-            <button type="button" class="subtab-btn" data-spatial-view="kota18">18 Kota BI</button>
+      <button type="button" class="topbar-btn" id="btn-sources-popover" aria-expanded="false" aria-controls="sources-popover">
+        <span data-icon="info" data-icon-size="14"></span>
+        <span class="topbar-btn-label">Sumber &amp; catatan</span>
+      </button>
+    </header>
+
+    <!-- ==================== WORKSPACE (100dvh - 44px) ==================== -->
+    <main class="workspace">
+      <!-- Peta Vektor Canvas2D -->
+      <section class="map-stage" aria-label="Peta DKI Jakarta">
+        <canvas id="city-map-canvas" class="map-canvas" aria-label="Peta vektor 267 kelurahan Provinsi DKI Jakarta"></canvas>
+
+        <div class="map-ctrl-tl">
+          <div class="seg" role="group" aria-label="Metrik peta">
+            <button type="button" class="seg-btn is-active" data-metric="harga">Harga/m²</button>
+            <button type="button" class="seg-btn" data-metric="yield">Yield</button>
+            <button type="button" class="seg-btn" data-metric="growth">Pertumbuhan</button>
+            <button type="button" class="seg-btn" data-metric="roi">ROI</button>
+            <button type="button" class="seg-btn" data-metric="lisa" id="btn-metric-lisa" hidden>LISA</button>
           </div>
-          <div class="card-controls">
-            <span class="pill pill-neutral" id="spatial-data-status-pill">Topologi Aktif · Harga n=0</span>
-            <input type="file" id="inp-upload-csv" accept=".csv,text/csv" hidden />
-            <button type="button" class="btn btn-primary btn-sm" id="btn-upload-csv">
-              <span data-icon="upload" data-icon-size="13"></span><span>Muat CSV</span>
+        </div>
+
+        <div class="map-dev-watermark" id="map-dev-watermark" hidden>DATA UJI</div>
+
+        <div class="map-ctrl-bl" id="map-legend"></div>
+
+        <div class="map-ctrl-br">
+          <button type="button" class="map-btn" id="btn-kep-seribu" title="Kepulauan Seribu">
+            <span>Kep. Seribu</span>
+          </button>
+          <div class="zoom-group" role="group" aria-label="Kontrol zoom">
+            <button type="button" class="map-btn" id="btn-zoom-in" aria-label="Perbesar">
+              <span data-icon="plus" data-icon-size="14"></span>
             </button>
-            <button type="button" class="btn btn-sm" id="btn-download-template" title="Unduh template CSV kelurahan">
-              <span data-icon="download" data-icon-size="13"></span><span>Template</span>
+            <button type="button" class="map-btn" id="btn-zoom-out" aria-label="Perkecil">
+              <span data-icon="minus" data-icon-size="14"></span>
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-csv" hidden>
-              <span data-icon="rotateCcw" data-icon-size="13"></span><span>Reset</span>
+            <button type="button" class="map-btn" id="btn-reset-map" aria-label="Seluruh Jakarta" title="Seluruh Jakarta (Esc)">
+              <span data-icon="expand" data-icon-size="13"></span>
+              <span class="map-btn-label">Seluruh Jakarta</span>
             </button>
           </div>
         </div>
 
-        <div id="csv-upload-feedback" class="csv-feedback" role="status" aria-live="polite" style="margin-bottom:12px;"></div>
+        <div class="map-tooltip" id="map-tooltip" role="tooltip" hidden></div>
+      </section>
 
-        <!-- Subview 1: Autokorelasi & Moran (Hairline Ledger, bebas card-in-card) -->
-        <div class="subview" id="spatial-view-moran">
-          <div class="kpi-ledger kpi-ledger--4" id="spatial-kpi-grid"></div>
-          <div class="hairline-split-2">
-            <div class="hairline-col">
-              <div class="card-header" style="margin-bottom:10px;">
-                <div class="card-title-group">
-                  <h3 class="card-title" style="font-size:0.96rem;">Moran Scatterplot (Harga/m²)</h3>
-                  <p class="card-subtitle">Z-score kelurahan vs Spatial Lag tetangga (W·Z).</p>
-                </div>
-                <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-moran-scatter">PNG</button>
-              </div>
-              <div class="chart-box">
-                <canvas id="chart-moran-scatter" aria-label="Moran scatterplot autokorelasi spasial"></canvas>
-                <div class="chart-empty-overlay" id="moran-empty-state">
-                  <span data-icon="network" data-icon-size="22"></span>
-                  <strong>Menunggu Data Harga Nyata (min. 8 kel.)</strong>
-                  <span>Klik <em>Muat CSV</em> di atas untuk memproses data Anda 100% lokal di browser.</span>
-                </div>
-              </div>
-            </div>
+      <!-- Panel Kanan (400px desktop / bottom sheet mobile) -->
+      <aside class="side-panel" id="side-panel" data-snap="setengah" aria-label="Panel detail, kalkulator, dan data">
+        <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Ubah tinggi panel"></button>
 
-            <div class="hairline-col">
-              <div class="card-header" style="margin-bottom:10px;">
-                <div class="card-title-group">
-                  <h3 class="card-title" style="font-size:0.96rem;" id="rel-chart-title">Topologi Spasial 6 Kota</h3>
-                  <p class="card-subtitle" id="rel-chart-sub">Derajat tetangga Queen &amp; jarak SCBD (geometri nyata).</p>
-                </div>
-                <div class="segmented" role="group" aria-label="Mode grafik hubungan spasial">
-                  <button type="button" class="seg-btn is-active" data-rel-mode="topologi">Topologi</button>
-                  <button type="button" class="seg-btn" data-rel-mode="jarak">SCBD</button>
-                  <button type="button" class="seg-btn" data-rel-mode="lag">vs Tetangga</button>
-                </div>
-              </div>
-              <div class="chart-box">
-                <canvas id="chart-kel-price-rel" aria-label="Grafik hubungan lokasi kelurahan dan harga jual"></canvas>
-                <div class="chart-empty-overlay" id="rel-empty-state" hidden>
-                  <span data-icon="layers" data-icon-size="22"></span>
-                  <strong>Butuh Minimal 8 Kelurahan Berharga</strong>
-                  <span>Muat CSV lokal untuk melihat regresi SCBD &amp; efek tetangga.</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <nav class="panel-tabs" role="tablist" aria-label="Tab panel">
+          <button type="button" class="panel-tab" role="tab" id="tab-wilayah" data-tab="wilayah" aria-selected="true" aria-controls="view-wilayah">Wilayah</button>
+          <button type="button" class="panel-tab" role="tab" id="tab-kalkulator" data-tab="kalkulator" aria-selected="false" aria-controls="view-kalkulator">Kalkulator</button>
+          <button type="button" class="panel-tab" role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="view-data">Data</button>
+        </nav>
 
-        <!-- Subview 2: Direktori 267 Kelurahan -->
-        <div class="subview" id="spatial-view-direktori" hidden>
-          <div class="table-toolbar" style="justify-content:space-between;">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;" id="kel-table-toolbar">
-              <select id="tbl-kota-filter" class="map-select" aria-label="Filter kota tabel"><option value="all">Semua Kota (6)</option></select>
-              <select id="tbl-kec-filter" class="map-select" aria-label="Filter kecamatan tabel"><option value="all">Semua Kecamatan (44)</option></select>
-              <input type="search" id="tbl-search" class="map-search" placeholder="Cari kelurahan / kode..." aria-label="Cari kelurahan di tabel" />
-            </div>
-            <div class="segmented" role="group" aria-label="Mode tampilan tabel">
-              <button type="button" class="seg-btn is-active" data-table-mode="kelurahan">267 Kelurahan</button>
-              <button type="button" class="seg-btn" data-table-mode="kota">6 Kota</button>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead id="regions-table-head"></thead>
-              <tbody id="regions-table-body"></tbody>
-            </table>
-          </div>
-          <div class="pagination-bar" id="kel-pagination"></div>
-        </div>
-
-        <!-- Subview 3: Konteks 18 Kota BI SHPR -->
-        <div class="subview" id="spatial-view-kota18" hidden>
-          <div class="card-header" style="margin-bottom:0;">
-            <div class="card-title-group">
-              <h3 class="card-title" style="font-size:0.98rem;">Pertumbuhan Harga Primer 18 Kota BI SHPR (TW II 2026, % yoy)</h3>
-              <p class="card-subtitle">Jabodebek-Banten (emas) adalah satu-satunya proksi resmi harga primer untuk Jakarta.</p>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-18-kota">PNG</button>
-          </div>
-          <div class="chart-box chart-box--tall">
-            <canvas id="chart-18-kota" aria-label="Perbandingan pertumbuhan tahunan IHPR 18 kota SHPR Bank Indonesia"></canvas>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- ==================== 03 KALKULATOR ROI ==================== -->
-    <section id="panel-kalkulator" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-kalkulator" hidden>
-      <div class="takeaway-banner">
-        <span class="takeaway-icon" data-icon="trendingUp" data-icon-size="18"></span>
-        <div class="takeaway-body">
-          <span class="takeaway-label">Estimasi ROI Riil · Monte Carlo 2.000 Iterasi</span>
-          <p class="takeaway-text" id="calc-summary-sentence"></p>
-        </div>
-      </div>
-
-      <div id="calc-warnings" class="warning-list" aria-live="polite"></div>
-
-      <div class="calc-layout">
-        <!-- Input -->
-        <div class="form-stack">
-          <div class="form-section">
-            <div class="form-section-title">
-              <span>1. Properti &amp; Lokasi</span>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-reset">
-                <span data-icon="rotateCcw" data-icon-size="12"></span><span>Reset</span>
-              </button>
-            </div>
-            <div class="form-grid-2">
-              <div class="field">
-                <div class="field-label-row">
-                  <label class="field-label" for="inp-harga">Harga Beli (Rp)</label>
-                  <span class="field-badge field-badge--assume">Input</span>
-                </div>
-                <input type="number" class="field-input" id="inp-harga" min="100000000" step="50000000" value="1500000000" />
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-jenis">Jenis Properti</label>
-                <select class="field-select" id="inp-jenis">
-                  <option value="rumah" selected>Rumah Tapak</option>
-                  <option value="apartemen">Apartemen</option>
-                  <option value="tanah">Tanah Kosong</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-wilayah">Kota / Kabupaten</label>
-                <select class="field-select" id="inp-wilayah">
-                  <option value="jkt_pusat" selected>Jakarta Pusat</option>
-                  <option value="jkt_selatan">Jakarta Selatan</option>
-                  <option value="jkt_barat">Jakarta Barat</option>
-                  <option value="jkt_timur">Jakarta Timur</option>
-                  <option value="jkt_utara">Jakarta Utara</option>
-                  <option value="kep_seribu">Kepulauan Seribu</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-kecamatan">Kecamatan</label>
-                <select class="field-select" id="inp-kecamatan"></select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-kelurahan">Kelurahan (267)</label>
-                <select class="field-select" id="inp-kelurahan"></select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-luas">Luas (m²)</label>
-                <input type="number" class="field-input" id="inp-luas" min="10" step="5" value="90" />
-              </div>
-              <div class="field">
-                <div class="field-label-row">
-                  <label class="field-label" for="inp-status-bphtb">BPHTB</label>
-                  <span class="field-badge field-badge--src">Perda 1/2024</span>
-                </div>
-                <select class="field-select" id="inp-status-bphtb">
-                  <option value="pertama" selected>Pertama (NPOPTKP Rp250 jt)</option>
-                  <option value="kedua">Ke-2 dst. (NPOPTKP Rp0)</option>
-                  <option value="waris">Waris (NPOPTKP Rp1 M)</option>
-                </select>
-              </div>
-              <div class="field">
-                <div class="field-label-row">
-                  <label class="field-label" for="inp-rasio-njop">Rasio NJOP (%)</label>
-                  <span class="field-badge field-badge--assume">Asumsi</span>
-                </div>
-                <input type="number" class="field-input" id="inp-rasio-njop" min="10" max="150" step="5" value="70" />
-              </div>
+        <div class="panel-scroll" id="panel-scroll">
+          <!-- Tab 1: Wilayah (Ringkasan Jakarta / Detail Kelurahan terpilih) -->
+          <div id="view-wilayah" class="panel-view" role="tabpanel" aria-labelledby="tab-wilayah">
+            <div class="panel-sec" id="skeleton-init">
+              <div class="skeleton-line h-photo" style="margin:-14px -16px 14px;width:calc(100% + 32px);"></div>
+              <div class="skeleton-line h-lg w-60" style="margin-bottom:8px;"></div>
+              <div class="skeleton-line w-40"></div>
             </div>
           </div>
 
-          <div class="form-section">
-            <div class="form-section-title">
-              <span>2. Pembayaran &amp; KPR</span>
-              <span class="field-badge field-badge--src">Acuan BI: 7,44%</span>
+          <!-- Tab 2: Kalkulator ROI (ringkasan sticky + input 2 kolom padat) -->
+          <div id="view-kalkulator" class="panel-view" role="tabpanel" aria-labelledby="tab-kalkulator" hidden>
+            <div class="calc-summary">
+              <div class="calc-kpis" id="calc-kpis"></div>
+              <p class="calc-sentence" id="calc-sentence"></p>
+              <div class="svg-chart" id="calc-mc-chart"></div>
+              <div id="calc-warnings"></div>
             </div>
-            <div class="form-grid-2">
-              <div class="field">
-                <label class="field-label" for="inp-skema">Skema</label>
-                <select class="field-select" id="inp-skema">
-                  <option value="kpr" selected>KPR</option>
-                  <option value="tunai">Tunai 100%</option>
-                </select>
+
+            <div class="panel-sec">
+              <div class="sec-head">
+                <span class="sec-label">Properti &amp; Pembiayaan</span>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-csv">CSV</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-reset">Reset</button>
+                </div>
               </div>
-              <div class="field" data-kpr-only>
-                <label class="field-label" for="inp-dp">Uang Muka / DP (%)</label>
-                <input type="number" class="field-input" id="inp-dp" min="5" max="95" step="5" value="20" />
-              </div>
-              <div class="field" data-kpr-only>
-                <label class="field-label" for="inp-bunga">Bunga KPR (%/thn)</label>
-                <input type="number" class="field-input" id="inp-bunga" min="0" max="25" step="0.1" value="7.44" />
-              </div>
-              <div class="field" data-kpr-only>
-                <label class="field-label" for="inp-tenor">Tenor (tahun)</label>
-                <input type="number" class="field-input" id="inp-tenor" min="1" max="30" step="1" value="15" />
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="inp-kelurahan">Kelurahan</label>
+                  <select id="inp-kelurahan"></select>
+                </div>
+                <div class="field">
+                  <label for="inp-harga">Harga beli (Rp)</label>
+                  <input type="number" id="inp-harga" min="100000000" step="50000000" value="1500000000" />
+                </div>
+                <div class="field">
+                  <label for="inp-jenis">Jenis</label>
+                  <select id="inp-jenis">
+                    <option value="rumah" selected>Rumah</option>
+                    <option value="apartemen">Apartemen</option>
+                    <option value="tanah">Tanah</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inp-luas">Luas (m²)</label>
+                  <input type="number" id="inp-luas" min="10" step="5" value="90" />
+                </div>
+                <div class="field">
+                  <label for="inp-status-bphtb">BPHTB</label>
+                  <select id="inp-status-bphtb">
+                    <option value="pertama" selected>Pertama</option>
+                    <option value="kedua">Ke-2 dst.</option>
+                    <option value="waris">Waris</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inp-skema">Skema</label>
+                  <select id="inp-skema">
+                    <option value="kpr" selected>KPR</option>
+                    <option value="tunai">Tunai</option>
+                  </select>
+                </div>
+                <div class="field" data-kpr-only>
+                  <label for="inp-dp">DP (%)</label>
+                  <input type="number" id="inp-dp" min="5" max="95" step="5" value="20" />
+                </div>
+                <div class="field" data-kpr-only>
+                  <label for="inp-bunga">Bunga KPR (%)</label>
+                  <input type="number" id="inp-bunga" min="0" max="25" step="0.1" value="7.44" />
+                </div>
+                <div class="field" data-kpr-only>
+                  <label for="inp-tenor">Tenor (thn)</label>
+                  <input type="number" id="inp-tenor" min="1" max="30" step="1" value="15" />
+                </div>
               </div>
             </div>
+
+            <div class="panel-sec">
+              <div class="sec-head"><span class="sec-label">Sewa &amp; Asumsi</span></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="inp-sewa">Sewa/bulan (Rp)</label>
+                  <input type="number" id="inp-sewa" min="0" step="500000" value="0" />
+                </div>
+                <div class="field">
+                  <label for="inp-vacancy">Vacancy (%)</label>
+                  <input type="number" id="inp-vacancy" min="0" max="90" step="5" value="10" />
+                </div>
+                <div class="field">
+                  <label for="inp-ipl">IPL/bulan (Rp)</label>
+                  <input type="number" id="inp-ipl" min="0" step="100000" value="500000" />
+                </div>
+                <div class="field">
+                  <label for="inp-periode">Periode (thn)</label>
+                  <input type="number" id="inp-periode" min="1" max="30" step="1" value="10" />
+                </div>
+                <div class="field">
+                  <label for="inp-growth">Tumbuh harga (%)</label>
+                  <input type="number" id="inp-growth" min="-15" max="30" step="0.1" value="1.34" />
+                </div>
+                <div class="field">
+                  <label for="inp-inflasi">Inflasi (%)</label>
+                  <input type="number" id="inp-inflasi" min="0" max="20" step="0.1" value="2.5" />
+                </div>
+                <div class="field">
+                  <label for="inp-rasio-njop">Rasio NJOP (%)</label>
+                  <input type="number" id="inp-rasio-njop" min="10" max="150" step="5" value="70" />
+                </div>
+                <div class="field">
+                  <label for="inp-komisi">Komisi jual (%)</label>
+                  <input type="number" id="inp-komisi" min="0" max="10" step="0.5" value="2.5" />
+                </div>
+                <div class="field field-full">
+                  <label for="inp-sd">Volatilitas Monte Carlo (±% SD)</label>
+                  <input type="number" id="inp-sd" min="0.5" max="10" step="0.5" value="2.5" />
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-sec">
+              <div class="sec-head"><span class="sec-label">Perbandingan Aset (Riil/thn)</span></div>
+              <div class="svg-chart" id="calc-assets-chart" style="margin-bottom:10px;"></div>
+              <div class="form-grid">
+                <div class="field"><label for="bench-dep">Deposito (%)</label><input type="number" id="bench-dep" step="0.1" value="4.25" /></div>
+                <div class="field"><label for="bench-sbn">SBN 10Y (%)</label><input type="number" id="bench-sbn" step="0.1" value="6.75" /></div>
+                <div class="field"><label for="bench-emas">Emas (%)</label><input type="number" id="bench-emas" step="0.1" value="21.49" /></div>
+                <div class="field"><label for="bench-ihsg">IHSG (%)</label><input type="number" id="bench-ihsg" step="0.1" value="-4.79" /></div>
+              </div>
+            </div>
+
+            <details class="cost-details">
+              <summary>Rincian biaya &amp; pajak</summary>
+              <div class="cost-rows" id="calc-costs"></div>
+            </details>
           </div>
 
-          <div class="form-section">
-            <div class="form-section-title">
-              <span>3. Sewa &amp; Asumsi Proyeksi</span>
-              <span class="field-badge field-badge--assume">Dapat diubah</span>
-            </div>
-            <div class="form-grid-2">
-              <div class="field">
-                <label class="field-label" for="inp-sewa">Sewa / Bulan (Rp)</label>
-                <input type="number" class="field-input" id="inp-sewa" min="0" step="500000" value="0" />
+          <!-- Tab 3: Data (Kepercayaan, Impor CSV Lokal, Autokorelasi Spasial, 18 Kota BI) -->
+          <div id="view-data" class="panel-view" role="tabpanel" aria-labelledby="tab-data" hidden>
+            <div class="panel-sec">
+              <div class="sec-head">
+                <span class="sec-label">Sampel Lokal (CSV)</span>
+                <span class="tier-tag" id="data-status-tag">n = 0</span>
               </div>
-              <div class="field">
-                <label class="field-label" for="inp-vacancy">Vacancy (%)</label>
-                <input type="number" class="field-input" id="inp-vacancy" min="0" max="90" step="5" value="10" />
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-ipl">IPL / Perawatan (Rp/bln)</label>
-                <input type="number" class="field-input" id="inp-ipl" min="0" step="100000" value="500000" />
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-periode">Periode Pegang (tahun)</label>
-                <input type="number" class="field-input" id="inp-periode" min="1" max="30" step="1" value="10" />
-              </div>
-              <div class="field">
-                <div class="field-label-row">
-                  <label class="field-label" for="inp-growth">Tumbuh Harga (%/thn)</label>
-                  <span class="field-badge field-badge--src">CAGR BI</span>
-                </div>
-                <input type="number" class="field-input" id="inp-growth" min="-15" max="30" step="0.1" value="1.34" />
-              </div>
-              <div class="field">
-                <div class="field-label-row">
-                  <label class="field-label" for="inp-inflasi">Inflasi (%/thn)</label>
-                  <span class="field-badge field-badge--src">BI 2026</span>
-                </div>
-                <input type="number" class="field-input" id="inp-inflasi" min="0" max="20" step="0.1" value="2.5" />
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-komisi">Komisi Jual (%)</label>
-                <input type="number" class="field-input" id="inp-komisi" min="0" max="10" step="0.5" value="2.5" />
-              </div>
-              <div class="field">
-                <label class="field-label" for="inp-sd">Volatilitas (±% SD)</label>
-                <input type="number" class="field-input" id="inp-sd" min="0.5" max="10" step="0.5" value="2.5" />
-              </div>
-            </div>
-            <div style="font-size:0.68rem;color:var(--text-muted);" id="tax-updated-note"></div>
-          </div>
-        </div>
-
-        <!-- Output -->
-        <div class="calc-right-stack">
-          <div class="calc-kpi-grid" id="calc-kpi-grid"></div>
-
-          <article class="card card-tight">
-            <div class="card-header">
-              <div class="card-title-group">
-                <h2 class="card-title">Distribusi Monte Carlo (ROI Riil)</h2>
-                <p class="card-subtitle">2.000 simulasi · P10 pesimistis · P50 median · P90 optimistis.</p>
-              </div>
-              <div class="card-controls">
-                <button type="button" class="btn btn-sm" id="btn-export-calc-csv">
-                  <span data-icon="download" data-icon-size="13"></span><span>CSV</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input type="file" id="inp-upload-csv" accept=".csv,text/csv" hidden />
+                <button type="button" class="btn btn-lamp btn-sm" id="btn-upload-csv">
+                  <span data-icon="upload" data-icon-size="12"></span><span>Muat CSV</span>
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-monte-carlo">PNG</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-download-template">
+                  <span data-icon="download" data-icon-size="12"></span><span>Template</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-csv" hidden>
+                  <span data-icon="rotateCcw" data-icon-size="12"></span><span>Reset</span>
+                </button>
               </div>
+              <div id="csv-feedback"></div>
             </div>
-            <div class="chart-box chart-box--sm">
-              <canvas id="chart-monte-carlo" aria-label="Histogram simulasi Monte Carlo ROI riil tahunan"></canvas>
-            </div>
-          </article>
 
-          <article class="card card-tight">
-            <div class="card-header">
-              <div class="card-title-group">
-                <h2 class="card-title">Perbandingan Aset (Riil / thn)</h2>
-                <p class="card-subtitle">Deposito potong PPh 20%, SBN potong PPh 10%.</p>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-asset-compare">PNG</button>
-            </div>
-            <div class="bench-edit-grid">
-              <div class="field"><label class="field-label" for="bench-dep">Deposito %</label><input type="number" class="field-input" id="bench-dep" step="0.1" value="4.25" /></div>
-              <div class="field"><label class="field-label" for="bench-sbn">SBN 10Y %</label><input type="number" class="field-input" id="bench-sbn" step="0.1" value="6.75" /></div>
-              <div class="field"><label class="field-label" for="bench-emas">Emas IDR %</label><input type="number" class="field-input" id="bench-emas" step="0.1" value="21.49" /></div>
-              <div class="field"><label class="field-label" for="bench-ihsg">IHSG %</label><input type="number" class="field-input" id="bench-ihsg" step="0.1" value="-4.79" /></div>
-            </div>
-            <div class="chart-box chart-box--sm">
-              <canvas id="chart-asset-compare" aria-label="Perbandingan ROI riil properti dengan aset alternatif"></canvas>
-            </div>
-          </article>
+            <div class="panel-sec" id="data-spatial-sec"></div>
 
-          <details class="glass-details">
-            <summary>Rincian Biaya Transaksi, Pajak &amp; Keluar</summary>
-            <div class="glass-details-body">
-              <div class="cost-breakdown" id="calc-cost-breakdown"></div>
+            <div class="panel-sec">
+              <div class="sec-head"><span class="sec-label">Keandalan per Wilayah</span></div>
+              <table class="compact-table">
+                <thead>
+                  <tr><th>Wilayah</th><th class="num">Kel.</th><th class="num">n</th><th style="text-align:right;">Status</th></tr>
+                </thead>
+                <tbody id="reliability-tbody"></tbody>
+              </table>
             </div>
-          </details>
-        </div>
-      </div>
-    </section>
 
-    <!-- ==================== 04 DATA & MODEL ==================== -->
-    <section id="panel-kepercayaan" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-kepercayaan" hidden>
-      <div class="takeaway-banner takeaway-banner--danger">
-        <span class="takeaway-icon" data-icon="alertTriangle" data-icon-size="18"></span>
-        <div class="takeaway-body">
-          <span class="takeaway-label">Disclaimer — Bukan Nasihat Keuangan</span>
-          <p class="takeaway-text">
-            Seluruh angka dan simulasi bersifat edukatif. Indeks BI SHPR hanya mengukur pasar <strong>primer</strong> (<em>Jabodebek-Banten</em>), harga listing bukan transaksi final, dan hasil kalkulator bergantung pada asumsi Anda.
-          </p>
-        </div>
-      </div>
+            <div class="panel-sec">
+              <div class="sec-head"><span class="sec-label">18 Kota BI SHPR (YoY)</span></div>
+              <div class="svg-chart" id="data-kota18-chart"></div>
+            </div>
 
-      <article class="card">
-        <div class="subtabs-bar">
-          <div class="subtabs" role="tablist" aria-label="Sub-tampilan data dan model">
-            <button type="button" class="subtab-btn is-active" data-trust-view="sumber">Sumber Data</button>
-            <button type="button" class="subtab-btn" data-trust-view="keandalan">Keandalan</button>
-            <button type="button" class="subtab-btn" data-trust-view="metode">Pajak &amp; Formula</button>
-          </div>
-          <span class="mono" style="font-size:0.72rem;color:var(--text-muted);" id="footer-meta"></span>
-        </div>
-
-        <div class="subview" id="trust-view-sumber">
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Sumber Data</th><th>Periode</th><th>Cakupan</th><th>Akses</th><th>Status</th><th>Keterbatasan</th></tr>
-              </thead>
-              <tbody id="sources-table-body"></tbody>
-            </table>
+            <div class="panel-sec">
+              <button type="button" class="btn btn-ghost btn-full" id="btn-open-sources-from-data">Buka Sumber &amp; catatan</button>
+            </div>
           </div>
         </div>
+      </aside>
+    </main>
+  </div>
 
-        <div class="subview" id="trust-view-keandalan" hidden>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Wilayah / Indikator</th><th>Jenis</th><th class="is-num">Sampel</th><th>Pembaruan</th><th>Keandalan</th><th>Catatan</th></tr>
-              </thead>
-              <tbody id="reliability-table-body"></tbody>
-            </table>
-          </div>
-        </div>
+  <!-- ==================== POPOVER "Sumber & catatan" ==================== -->
+  <div id="sources-popover" class="info-popover" role="dialog" aria-labelledby="sources-title" hidden>
+    <div class="popover-head">
+      <h2 class="popover-title" id="sources-title">Sumber &amp; catatan</h2>
+      <button type="button" class="icon-btn" id="btn-close-popover" aria-label="Tutup">
+        <span data-icon="x" data-icon-size="16"></span>
+      </button>
+    </div>
+    <div class="popover-body" id="sources-popover-body"></div>
+  </div>
 
-        <div class="subview" id="trust-view-metode" hidden>
-          <p class="card-subtitle" id="tax-accordion-note"></p>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr><th>Komponen</th><th>Tarif / Aturan</th><th>Dasar Hukum</th><th>Berlaku</th><th>Status</th></tr>
-              </thead>
-              <tbody id="tax-table-body"></tbody>
-            </table>
-          </div>
-          <div class="formula-grid">
-            <div class="formula-box"><div class="formula-title">IRR Tahunan</div><code class="formula-code">Σ CF[t] / (1 + IRR)^t = 0</code></div>
-            <div class="formula-box"><div class="formula-title">ROI Riil (Fisher)</div><code class="formula-code">r_riil = (1 + IRR) / (1 + inflasi) − 1</code></div>
-            <div class="formula-box"><div class="formula-title">Global Moran's I</div><code class="formula-code">I = (n / S₀) · [Σᵢ Σⱼ wᵢⱼ zᵢ zⱼ] / Σᵢ zᵢ² (999 perm)</code></div>
-            <div class="formula-box"><div class="formula-title">Local Moran's I (LISA)</div><code class="formula-code">Iᵢ = zᵢ* · (W·z*)ᵢ ; Lagᵢ = Σⱼ wᵢⱼ yⱼ (min n ≥ 8)</code></div>
-          </div>
-          <div class="formula-box">
-            <div class="formula-title">Impor Data Kelurahan Sendiri (Tanpa Scraping)</div>
-            <p class="card-subtitle">Unggah CSV di tab <strong>02 Spasial &amp; Peta</strong> (100% lokal di browser), atau simpan ke <code>data/user/</code> lalu jalankan <code>Rscript data-pipeline/04_aggregate_user_samples.R</code>.</p>
-          </div>
-        </div>
-      </article>
-    </section>
-  </main>
-
-  <footer class="app-footer">
-    <span><strong>Jakarta Asset ROI</strong> · Data: BI SHPR, MIT Wilayah &amp; Esri Imagery · Bukan nasihat keuangan.</span>
-    <span class="footer-links">
-      <a href="https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://muhamad-fadhli-alfarizi.github.io/" target="_blank" rel="noopener noreferrer">Portofolio</a>
-    </span>
-  </footer>
-
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

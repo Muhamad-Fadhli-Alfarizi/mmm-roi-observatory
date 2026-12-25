@@ -1,665 +1,232 @@
 /**
- * Grafik 2D/3D Glassy Chart.js — Jakarta Asset ROI (City Lights Palette Edition)
- * Palet resmi: #D71432 (crimson), #F88A01 (amber), #D3F4FF (ice),
- *              #7D77DE (periwinkle), #013375 (cobalt), #020D1D (midnight)
- * Tipografi: IBM Plex Sans & IBM Plex Mono
+ * Mini-Charts SVG Inline Tajam & Zero-Dependency (~9 KB)
+ * Menggantikan Chart.js (200,6 KB CDN) — bebas request eksternal & tajam di Retina.
  */
 
-const chartRegistry = new Map();
-
-const PAL = {
-  crimson: '#D71432',
-  amber: '#F88A01',
-  ice: '#D3F4FF',
-  periwinkle: '#7D77DE',
-  cobalt: '#013375',
-  midnight: '#020D1D',
-};
-
-function cssVar(name, fallback = PAL.ice) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-function baseFont() {
-  return { family: "'IBM Plex Mono', ui-monospace, monospace", size: 10.5 };
+function fmtId(val, digits = 1) {
+  return Number(val).toFixed(digits).replace('.', ',');
 }
 
-function baseTooltip() {
-  return {
-    backgroundColor: cssVar('--chart-tooltip-bg', 'rgba(2,13,29,0.92)'),
-    titleColor: '#EFF9FF',
-    bodyColor: '#A9C7E2',
-    borderColor: cssVar('--chart-tooltip-border', 'rgba(211,244,255,0.30)'),
-    borderWidth: 1,
-    padding: 11,
-    cornerRadius: 8,
-    titleFont: { family: "'IBM Plex Sans', sans-serif", size: 12, weight: '600' },
-    bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
-    displayColors: true,
-    boxPadding: 5,
-  };
-}
-
-function destroyChart(key) {
-  const existing = chartRegistry.get(key);
-  if (existing) {
-    existing.destroy();
-    chartRegistry.delete(key);
+/** Sparkline garis tipis 1.5px + titik akhir + label min/maks. */
+export function renderSparklineSvg(container, values, { labels = [], color = '#FFB547', height = 56, suffix = '', compareValues = null } = {}) {
+  if (!container) return;
+  const clean = (values || []).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);
+  if (clean.length < 2) {
+    container.innerHTML = '';
+    return;
   }
-}
+  const all = compareValues ? [...clean, ...compareValues.filter((v) => v !== null && Number.isFinite(Number(v))).map(Number)] : clean;
+  const minV = Math.min(...all);
+  const maxV = Math.max(...all);
+  const span = Math.max(maxV - minV, 1e-4);
+  const w = 360;
+  const padX = 4;
+  const padY = 8;
+  const drawW = w - padX * 2;
+  const drawH = height - padY * 2;
 
-const glass3dBarsPlugin = {
-  id: 'glass3dBars',
-  afterDatasetsDraw(chart) {
-    const { ctx } = chart;
-    const isHoriz = chart.config.options?.indexAxis === 'y';
-    const d = 5;
+  const toPts = (arr) =>
+    arr
+      .map((v, i) => {
+        const x = padX + (i / (arr.length - 1)) * drawW;
+        const y = padY + (1 - (Number(v) - minV) / span) * drawH;
+        return [x, y];
+      });
 
-    ctx.save();
-    chart.data.datasets.forEach((_ds, dsIdx) => {
-      const meta = chart.getDatasetMeta(dsIdx);
-      if (!meta || meta.hidden || meta.type !== 'bar') return;
+  const pts = toPts(clean);
+  const pathMain = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
 
-      for (const bar of meta.data) {
-        if (!bar) continue;
-        const p = bar.getProps(['x', 'y', 'base', 'width', 'height'], true);
-        if (isHoriz) {
-          const left = Math.min(p.x, p.base);
-          const right = Math.max(p.x, p.base);
-          const w = right - left;
-          const h = Math.max(2, p.height || 14);
-          const top = p.y - h / 2;
-          if (w < 4) continue;
-
-          ctx.fillStyle = 'rgba(211, 244, 255, 0.16)';
-          ctx.beginPath();
-          ctx.moveTo(left, top);
-          ctx.lineTo(left + d, top - d * 0.65);
-          ctx.lineTo(right + d, top - d * 0.65);
-          ctx.lineTo(right, top);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = 'rgba(2, 13, 29, 0.42)';
-          ctx.beginPath();
-          ctx.moveTo(right, top);
-          ctx.lineTo(right + d, top - d * 0.65);
-          ctx.lineTo(right + d, top + h - d * 0.65);
-          ctx.lineTo(right, top + h);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.strokeStyle = 'rgba(211, 244, 255, 0.34)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(left + 1, top + 0.5);
-          ctx.lineTo(right - 1, top + 0.5);
-          ctx.stroke();
-        } else {
-          const top = Math.min(p.y, p.base);
-          const bottom = Math.max(p.y, p.base);
-          const h = bottom - top;
-          const w = Math.max(2, p.width || 14);
-          const left = p.x - w / 2;
-          if (h < 4) continue;
-
-          ctx.fillStyle = 'rgba(211, 244, 255, 0.22)';
-          ctx.beginPath();
-          ctx.moveTo(left, top);
-          ctx.lineTo(left + d * 0.85, top - d * 0.65);
-          ctx.lineTo(left + w + d * 0.85, top - d * 0.65);
-          ctx.lineTo(left + w, top);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = 'rgba(2, 13, 29, 0.44)';
-          ctx.beginPath();
-          ctx.moveTo(left + w, top);
-          ctx.lineTo(left + w + d * 0.85, top - d * 0.65);
-          ctx.lineTo(left + w + d * 0.85, bottom - d * 0.65);
-          ctx.lineTo(left + w, bottom);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.strokeStyle = 'rgba(211, 244, 255, 0.34)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(left + 0.8, top + 1);
-          ctx.lineTo(left + 0.8, bottom - 1);
-          ctx.stroke();
-        }
-      }
-    });
-    ctx.restore();
-  },
-};
-
-function makeGlassBarGradient(ctx, colorHex, isHoriz = false) {
-  const grad = isHoriz
-    ? ctx.createLinearGradient(0, 0, 320, 0)
-    : ctx.createLinearGradient(0, 0, 0, 260);
-  grad.addColorStop(0, colorHex + 'e0');
-  grad.addColorStop(0.58, colorHex + '99');
-  grad.addColorStop(1, colorHex + '40');
-  return grad;
-}
-
-export function exportChartPng(canvasId, filename = 'jakarta-asset-roi.png') {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return;
-  const tmp = document.createElement('canvas');
-  tmp.width = canvas.width;
-  tmp.height = canvas.height;
-  const ctx = tmp.getContext('2d');
-  ctx.fillStyle = PAL.midnight;
-  ctx.fillRect(0, 0, tmp.width, tmp.height);
-  ctx.drawImage(canvas, 0, 0);
-  const a = document.createElement('a');
-  a.download = filename;
-  a.href = tmp.toDataURL('image/png');
-  a.click();
-}
-
-export function renderIhprTrend(canvas, marketSummary, tipe = 'total') {
-  if (!canvas || !window.Chart) return;
-  destroyChart('ihpr-trend');
-
-  const jab = marketSummary.seri_jabodebek_banten;
-  const nasMap = new Map(marketSummary.seri_nasional.map((r) => [r.periode, r]));
-  const labels = jab.map((r) => r.periode);
-  const jabKey = tipe === 'total' ? 'total_idx' : `${tipe}_idx`;
-  const jabData = jab.map((r) => r[jabKey]);
-  const nasData = labels.map((p) => nasMap.get(p)?.[tipe] ?? null);
-
-  const labelTipe = { total: 'Total', kecil: 'Tipe Kecil', menengah: 'Tipe Menengah', besar: 'Tipe Besar' }[tipe] || 'Total';
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
-
-  const glowLinePlugin = {
-    id: 'glowLine',
-    beforeDatasetDraw(chart, args) {
-      if (args.index === 0) {
-        chart.ctx.save();
-        chart.ctx.shadowColor = 'rgba(248, 138, 1, 0.55)';
-        chart.ctx.shadowBlur = 11;
-      }
-    },
-    afterDatasetDraw(chart, args) {
-      if (args.index === 0) chart.ctx.restore();
-    },
-  };
-
-  const chart = new window.Chart(canvas, {
-    type: 'line',
-    plugins: [glowLinePlugin],
-    data: {
-      labels,
-      datasets: [
-        {
-          label: `Jabodebek-Banten (${labelTipe})`,
-          data: jabData,
-          borderColor: PAL.amber,
-          backgroundColor: (ctx) => {
-            const { chartArea, ctx: gctx } = ctx.chart;
-            if (!chartArea) return 'rgba(248,138,1,0.16)';
-            const g = gctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-            g.addColorStop(0, 'rgba(248, 138, 1, 0.28)');
-            g.addColorStop(1, 'rgba(248, 138, 1, 0.0)');
-            return g;
-          },
-          borderWidth: 2.5,
-          pointRadius: 2.8,
-          pointHoverRadius: 6,
-          pointBackgroundColor: PAL.ice,
-          pointBorderColor: PAL.amber,
-          tension: 0.25,
-          fill: true,
-        },
-        {
-          label: `Nasional 18 Kota (${labelTipe})`,
-          data: nasData,
-          borderColor: PAL.ice,
-          backgroundColor: PAL.ice,
-          borderWidth: 1.9,
-          borderDash: [5, 4],
-          pointRadius: 2,
-          pointHoverRadius: 5,
-          tension: 0.25,
-          fill: false,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { left: 4, right: 8, top: 4 } },
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { position: 'top', align: 'start', labels: { color: tickColor, boxWidth: 12, font: { family: "'IBM Plex Sans', sans-serif", size: 11, weight: '500' }, usePointStyle: true } },
-        tooltip: { ...baseTooltip(), callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(2)}` } },
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 8, font: baseFont() } },
-        y: { grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont() } },
-      },
-    },
-  });
-  chartRegistry.set('ihpr-trend', chart);
-}
-
-export function renderShprDetail(canvas, marketSummary, mode = 'skema') {
-  if (!canvas || !window.Chart) return;
-  destroyChart('shpr-detail');
-
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
-
-  let labels, values, colors;
-  if (mode === 'hambatan') {
-    const items = marketSummary.faktor_penghambat_penjualan_pct;
-    labels = items.map((x) => x.faktor);
-    values = items.map((x) => x.pangsa_pct);
-    colors = [PAL.crimson, PAL.amber, PAL.periwinkle, PAL.ice, PAL.cobalt, '#4D6E94'];
-  } else {
-    const sk = marketSummary.skema_pembelian_konsumen_pct;
-    labels = ['KPR', 'Tunai Bertahap', 'Tunai'];
-    values = [sk.kpr, sk.tunai_bertahap, sk.tunai];
-    colors = [PAL.amber, PAL.periwinkle, PAL.ice];
+  let pathCmp = '';
+  if (compareValues && compareValues.length >= 2) {
+    const cPts = toPts(compareValues.filter((v) => v !== null && Number.isFinite(Number(v))).map(Number));
+    pathCmp = `<path d="${cPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="#5CC8D7" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.85"/>`;
   }
 
-  const chart = new window.Chart(canvas, {
-    type: 'bar',
-    plugins: [glass3dBarsPlugin],
-    data: {
-      labels,
-      datasets: [{
-        label: 'Pangsa (%)',
-        data: values,
-        backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, colors[ctx.dataIndex % colors.length], mode === 'hambatan'),
-        borderColor: colors,
-        borderWidth: 1,
-        borderRadius: 4,
-        barThickness: mode === 'hambatan' ? 18 : 40,
-      }],
-    },
-    options: {
-      indexAxis: mode === 'hambatan' ? 'y' : 'x',
-      responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: 10, right: 12 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: { ...baseTooltip(), callbacks: { label: (ctx) => ` ${Number(mode === 'hambatan' ? ctx.parsed.x : ctx.parsed.y).toFixed(2)}%` } },
-      },
-      scales: {
-        x: {
-          grid: { color: mode === 'hambatan' ? gridColor : 'transparent', display: mode === 'hambatan' },
-          ticks: {
-            color: mode === 'hambatan' ? tickColor : '#EFF9FF',
-            font: mode === 'hambatan' ? baseFont() : { family: "'IBM Plex Sans', sans-serif", size: 11.5, weight: '600' },
-            callback: (v, idx) => (mode === 'hambatan' ? `${v}%` : labels[idx]),
-          },
-        },
-        y: {
-          grid: { color: mode === 'hambatan' ? 'transparent' : gridColor, display: mode !== 'hambatan' },
-          ticks: {
-            color: mode === 'hambatan' ? '#EFF9FF' : tickColor,
-            font: mode === 'hambatan' ? { family: "'IBM Plex Sans', sans-serif", size: 10.5 } : baseFont(),
-            callback: (v, idx) => (mode === 'hambatan' ? labels[idx] : `${v}%`),
-          },
-        },
-      },
-    },
-  });
-  chartRegistry.set('shpr-detail', chart);
+  const startLbl = labels[0] || '';
+  const endLbl = labels[labels.length - 1] || '';
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${height + 16}" role="img" aria-label="Tren historis">
+      <line x1="${padX}" y1="${height - padY}" x2="${w - padX}" y2="${height - padY}" stroke="#24304D" stroke-width="1"/>
+      ${pathCmp}
+      <path d="${pathMain}" fill="none" stroke="${esc(color)}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.8" fill="${esc(color)}"/>
+      <text x="${padX}" y="${height + 11}" fill="#7683A0" font-family="Geist Mono, monospace" font-size="10">${esc(startLbl)} · ${fmtId(minV)}${esc(suffix)}</text>
+      <text x="${w - padX}" y="${height + 11}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="10">${esc(endLbl)} · ${fmtId(clean[clean.length - 1])}${esc(suffix)}</text>
+    </svg>`;
 }
 
-export function render18KotaChart(canvas, marketSummary) {
-  if (!canvas || !window.Chart) return;
-  destroyChart('kota18');
-
-  const items = marketSummary.peringkat_18_kota;
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
-
-  const chart = new window.Chart(canvas, {
-    type: 'bar',
-    plugins: [glass3dBarsPlugin],
-    data: {
-      labels: items.map((x) => x.kota),
-      datasets: [{
-        label: 'Pertumbuhan YoY TW II 2026 (%)',
-        data: items.map((x) => x.yoy_pct),
-        backgroundColor: (ctx) => {
-          const x = items[ctx.dataIndex];
-          const c = x.kota === 'Jabodebek-Banten' ? PAL.amber : x.yoy_pct < 0 ? PAL.crimson : PAL.periwinkle;
-          return makeGlassBarGradient(ctx.chart.ctx, c, true);
-        },
-        borderColor: items.map((x) => (x.kota === 'Jabodebek-Banten' ? PAL.amber : x.yoy_pct < 0 ? PAL.crimson : PAL.ice)),
-        borderWidth: 1,
-        borderRadius: 4,
-      }],
-    },
-    options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: 8, right: 14 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: {
-            label(ctx) {
-              const row = items[ctx.dataIndex];
-              return [` YoY: ${row.yoy_pct >= 0 ? '+' : ''}${row.yoy_pct.toFixed(2)}%`, ` QtQ: ${row.qtq_pct >= 0 ? '+' : ''}${row.qtq_pct.toFixed(2)}%`, ` Indeks: ${row.total_idx_2026q2.toFixed(2)}`];
-            },
-          },
-        },
-      },
-      scales: {
-        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `${v}%` } },
-        y: {
-          grid: { display: false },
-          ticks: {
-            color: (ctx) => (items[ctx.index]?.kota === 'Jabodebek-Banten' ? PAL.amber : '#EFF9FF'),
-            font: (ctx) => ({ family: "'IBM Plex Sans', sans-serif", size: 10.5, weight: items[ctx.index]?.kota === 'Jabodebek-Banten' ? '700' : '500' }),
-          },
-        },
-      },
-    },
-  });
-  chartRegistry.set('kota18', chart);
-}
-
-export function renderMonteCarloChart(canvas, mcResult) {
-  if (!canvas || !window.Chart) return;
-  destroyChart('monte-carlo');
-
-  const bins = mcResult.histogram;
+/** Histogram Monte Carlo P10/P50/P90 compact SVG untuk panel 400px (bebas tumpang tindih). */
+export function renderMonteCarloSvg(container, mcResult) {
+  if (!container || !mcResult?.histogram?.length) return;
+  const rawBins = mcResult.histogram;
   const { p10, p50, p90 } = mcResult.roiRiilTahunan;
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
-  const step = bins[1]?.mid - bins[0]?.mid || 0.6;
 
-  const chart = new window.Chart(canvas, {
-    type: 'bar',
-    plugins: [glass3dBarsPlugin],
-    data: {
-      labels: bins.map((b) => `${b.mid.toFixed(1)}%`),
-      datasets: [{
-        label: 'Probabilitas (%)',
-        data: bins.map((b) => b.pct),
-        backgroundColor: (ctx) => {
-          const b = bins[ctx.dataIndex];
-          const c = b.mid < p10 ? PAL.crimson : b.mid > p90 ? PAL.ice : Math.abs(b.mid - p50) < step ? PAL.amber : PAL.periwinkle;
-          return makeGlassBarGradient(ctx.chart.ctx, c, false);
-        },
-        borderRadius: 4,
-      }],
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: 10, right: 8 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: {
-            title: (items) => { const b = bins[items[0].dataIndex]; return `ROI riil ${b.start.toFixed(1)}% s.d. ${b.end.toFixed(1)}% / thn`; },
-            label: (ctx) => ` ${ctx.parsed.y.toFixed(1)}% dari ${mcResult.iterations.toLocaleString('id-ID')} simulasi`,
-          },
-        },
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 8, font: baseFont() } },
-        y: { grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `${v}%` } },
-      },
-    },
-  });
-  chartRegistry.set('monte-carlo', chart);
+  // Pangkas bin ekor kosong/tipis di tepi luar (<0,5%) agar distribusi mengisi lebar penuh secara proporsional
+  let first = 0;
+  let last = rawBins.length - 1;
+  while (first < rawBins.length - 1 && (rawBins[first].pct || 0) < 0.5 && rawBins[first].end < p10) first += 1;
+  while (last > first && (rawBins[last].pct || 0) < 0.5 && rawBins[last].start > p90) last -= 1;
+  const bins = rawBins.slice(Math.max(0, first - 1), Math.min(rawBins.length, last + 2));
+
+  const w = 368;
+  const h = 68;
+  const chartH = h - 8;
+  const maxPct = Math.max(...bins.map((b) => b.pct), 1);
+  const bw = w / bins.length;
+  const minX = bins[0].start;
+  const maxX = bins[bins.length - 1].end;
+  const spanX = Math.max(maxX - minX, 0.1);
+  const xFor = (v) => Math.max(1.5, Math.min(w - 1.5, ((v - minX) / spanX) * w));
+
+  const bars = bins
+    .map((b, i) => {
+      const bh = Math.max(1.5, (b.pct / maxPct) * chartH);
+      const y = chartH - bh + 4;
+      const fill = b.mid < p10 ? '#5CC8D7' : b.mid > p90 ? '#FFE2A8' : '#FFB547';
+      const op = b.mid < p10 ? 0.55 : b.mid > p90 ? 0.72 : 0.80;
+      return `<rect x="${(i * bw + 0.8).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" fill-opacity="${op}" rx="1"/>`;
+    })
+    .join('');
+
+  const lineMark = (val, color) => {
+    const x = xFor(val);
+    return `<line x1="${x.toFixed(1)}" y1="2" x2="${x.toFixed(1)}" y2="${chartH + 5}" stroke="${color}" stroke-width="1.5"/>`;
+  };
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribusi Monte Carlo ROI riil tahunan: P10 ${fmtId(p10)}%, P50 ${fmtId(p50)}%, P90 ${fmtId(p90)}%">
+      ${bars}
+      <line x1="0" y1="${chartH + 4}" x2="${w}" y2="${chartH + 4}" stroke="#24304D" stroke-width="1"/>
+      ${lineMark(p10, '#5CC8D7')}
+      ${lineMark(p50, '#FFB547')}
+      ${lineMark(p90, '#FFE2A8')}
+    </svg>
+    <div class="mc-stats-row">
+      <span>P10 ${fmtId(p10)}%</span>
+      <span>P50 ${fmtId(p50)}%</span>
+      <span>P90 ${fmtId(p90)}%</span>
+    </div>`;
 }
 
-export function renderAssetCompareChart(canvas, propertyP50Real, propertyP10Real, propertyP90Real, assets) {
-  if (!canvas || !window.Chart) return;
-  destroyChart('asset-compare');
+/** Perbandingan batang horizontal aset + garis rentang P10–P90 properti. */
+export function renderAssetCompareSvg(container, propP50, propP10, propP90, assets) {
+  if (!container) return;
+  const rows = [
+    { label: 'Properti', val: propP50, isProp: true },
+    ...assets.map((a) => ({ label: a.label.replace(' (net)', ''), val: a.tahunanRiilPct, isProp: false })),
+  ];
+  const allVals = [propP10, propP90, 0, ...rows.map((r) => r.val)];
+  const minV = Math.min(...allVals);
+  const maxV = Math.max(...allVals);
+  const span = Math.max(maxV - minV, 1);
+  const w = 368;
+  const labelW = 86;
+  const valW = 54;
+  const barW = w - labelW - valW;
+  const rowH = 22;
+  const h = rows.length * rowH + 6;
+  const xFor = (v) => labelW + ((v - minV) / span) * barW;
+  const x0 = xFor(0);
 
-  const labels = ['Properti (P50)', ...assets.map((a) => a.label)];
-  const values = [propertyP50Real, ...assets.map((a) => a.tahunanRiilPct)];
-  const colors = [PAL.amber, PAL.cobalt, PAL.periwinkle, PAL.ice, PAL.crimson];
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
+  const body = rows
+    .map((r, i) => {
+      const y = i * rowH + 4;
+      const xv = xFor(r.val);
+      const bx = Math.min(x0, xv);
+      const bw = Math.max(2, Math.abs(xv - x0));
+      const color = r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#A3AEC6';
+      const rangeLine = r.isProp
+        ? `<line x1="${xFor(propP10).toFixed(1)}" y1="${y + 8}" x2="${xFor(propP90).toFixed(1)}" y2="${y + 8}" stroke="#FFE2A8" stroke-width="1.5"/>`
+        : '';
+      return `
+        <text x="0" y="${y + 12}" fill="${r.isProp ? '#EAEEF6' : '#A3AEC6'}" font-family="Geist, sans-serif" font-size="11">${esc(r.label)}</text>
+        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${bw.toFixed(1)}" height="8" rx="2" fill="${color}" fill-opacity="${r.isProp ? 0.9 : 0.65}"/>
+        ${rangeLine}
+        <text x="${w}" y="${y + 12}" fill="${r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#EAEEF6'}" text-anchor="end" font-family="Geist Mono, monospace" font-size="11">${r.val > 0 ? '+' : ''}${fmtId(r.val, 1)}%</text>`;
+    })
+    .join('');
 
-  const chart = new window.Chart(canvas, {
-    type: 'bar',
-    plugins: [glass3dBarsPlugin],
-    data: {
-      labels,
-      datasets: [{
-        label: 'Imbal Hasil Riil (%/thn)',
-        data: values,
-        backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, colors[ctx.dataIndex], true),
-        borderColor: colors,
-        borderWidth: 1,
-        borderRadius: 4,
-        barThickness: 20,
-      }],
-    },
-    options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: 8, right: 14 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: {
-            label(ctx) {
-              const v = ctx.parsed.x;
-              if (ctx.dataIndex === 0) return [` Median (P50): ${v.toFixed(2)}%/thn riil`, ` Rentang P10–P90: ${propertyP10Real.toFixed(2)}% s.d. ${propertyP90Real.toFixed(2)}%`];
-              const a = assets[ctx.dataIndex - 1];
-              return [` Riil: ${v.toFixed(2)}%/thn`, ` Nominal bersih: ${a.tahunanNominalPct.toFixed(2)}%/thn (${a.catatan})`];
-            },
-          },
-        },
-      },
-      scales: {
-        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `${v}%` } },
-        y: { grid: { display: false }, ticks: { color: '#EFF9FF', font: { family: "'IBM Plex Sans', sans-serif", size: 11.5, weight: '600' } } },
-      },
-    },
-  });
-  chartRegistry.set('asset-compare', chart);
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan imbal hasil riil tahunan">
+      <line x1="${x0.toFixed(1)}" y1="2" x2="${x0.toFixed(1)}" y2="${h - 4}" stroke="#24304D" stroke-width="1"/>
+      ${body}
+    </svg>`;
 }
 
-export function clearSpatialCharts() {
-  destroyChart('moran-scatter');
-}
-
-export function renderMoranScatterChart(canvas, spatialAnalysis) {
-  if (!canvas || !window.Chart) return;
-  destroyChart('moran-scatter');
-  if (!spatialAnalysis || spatialAnalysis.status !== 'aktif') return;
-
+/** Moran Scatterplot SVG (Z vs W·Z) + garis kemiringan Moran's I. */
+export function renderMoranScatterSvg(container, spatialAnalysis) {
+  if (!container || !spatialAnalysis || spatialAnalysis.status !== 'aktif') {
+    if (container) container.innerHTML = '';
+    return;
+  }
   const rows = spatialAnalysis.lisaRows;
   const moranI = spatialAnalysis.globalMoran.I;
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
-
-  const groups = [
-    { key: 'HH', label: 'HH (Hotspot)', color: PAL.crimson },
-    { key: 'LL', label: 'LL (Coldspot)', color: PAL.periwinkle },
-    { key: 'HL', label: 'HL (Tinggi–Rendah)', color: PAL.amber },
-    { key: 'LH', label: 'LH (Rendah–Tinggi)', color: PAL.ice },
-    { key: 'NS', label: 'Tidak Signifikan', color: '#4D6E94' },
-  ];
-
-  const datasets = groups
-    .map((g) => ({
-      label: g.label,
-      data: rows.filter((r) => r.klaster === g.key).map((r) => ({ x: r.z, y: r.wz, meta: r })),
-      backgroundColor: g.color, borderColor: PAL.midnight, borderWidth: 1,
-      pointRadius: g.key === 'NS' ? 4.8 : 6.8, pointHoverRadius: 9,
-    }))
-    .filter((d) => d.data.length > 0);
-
   const maxAbs = Math.max(1.8, ...rows.map((r) => Math.max(Math.abs(r.z), Math.abs(r.wz))));
-  const lim = Math.ceil((maxAbs + 0.3) * 2) / 2;
+  const w = 368;
+  const h = 190;
+  const pad = 22;
+  const drawW = w - pad * 2;
+  const drawH = h - pad * 2;
+  const xFor = (v) => pad + ((v + maxAbs) / (2 * maxAbs)) * drawW;
+  const yFor = (v) => pad + (1 - (v + maxAbs) / (2 * maxAbs)) * drawH;
+  const colors = { HH: '#FFB547', HL: '#D98A33', LL: '#5CC8D7', LH: '#A3AEC6', NS: '#7683A0' };
 
-  const moranGuidesPlugin = {
-    id: 'moranGuides',
-    afterDraw(chart) {
-      const { ctx, chartArea, scales } = chart;
-      if (!chartArea || !scales.x || !scales.y) return;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(211, 244, 255, 0.25)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      const x0 = scales.x.getPixelForValue(0);
-      const y0 = scales.y.getPixelForValue(0);
-      if (x0 >= chartArea.left && x0 <= chartArea.right) { ctx.beginPath(); ctx.moveTo(x0, chartArea.top); ctx.lineTo(x0, chartArea.bottom); ctx.stroke(); }
-      if (y0 >= chartArea.top && y0 <= chartArea.bottom) { ctx.beginPath(); ctx.moveTo(chartArea.left, y0); ctx.lineTo(chartArea.right, y0); ctx.stroke(); }
-      ctx.strokeStyle = PAL.amber;
-      ctx.shadowColor = 'rgba(248, 138, 1, 0.55)';
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([]);
-      ctx.beginPath(); ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top); ctx.clip();
-      ctx.beginPath();
-      ctx.moveTo(scales.x.getPixelForValue(-lim), scales.y.getPixelForValue(moranI * -lim));
-      ctx.lineTo(scales.x.getPixelForValue(lim), scales.y.getPixelForValue(moranI * lim));
-      ctx.stroke();
-      ctx.restore();
-    },
-  };
+  const dots = rows
+    .map((r) => {
+      const c = colors[r.klaster] || '#7683A0';
+      return `<circle cx="${xFor(r.z).toFixed(1)}" cy="${yFor(r.wz).toFixed(1)}" r="${r.klaster === 'NS' ? 2.6 : 3.8}" fill="${c}" fill-opacity="${r.klaster === 'NS' ? 0.6 : 0.95}"><title>${esc(r.nama_kel)} (${r.klaster}): Z=${fmtId(r.z, 2)}, WZ=${fmtId(r.wz, 2)}</title></circle>`;
+    })
+    .join('');
 
-  const chart = new window.Chart(canvas, {
-    type: 'scatter', data: { datasets }, plugins: [moranGuidesPlugin],
-    options: {
-      responsive: true, maintainAspectRatio: false, animation: false,
-      plugins: {
-        legend: { position: 'top', align: 'start', labels: { color: tickColor, boxWidth: 10, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 }, usePointStyle: true } },
-        tooltip: {
-          ...baseTooltip(),
-          callbacks: {
-            title: (items) => { const r = items[0]?.raw?.meta; return r ? `Kel. ${r.nama_kel} (${r.nama_kota})` : ''; },
-            label: (ctx) => { const r = ctx.raw.meta; return [` Klaster LISA: ${r.klaster} (p = ${r.pValue.toFixed(4)})`, ` Harga/m²: Rp${r.hargaM2Jt.toFixed(1)} jt | Lag: Rp${r.lagHargaM2Jt.toFixed(1)} jt`, ` Z = ${r.z.toFixed(2)} | W·Z = ${r.wz.toFixed(2)}`]; },
-          },
-        },
-      },
-      scales: {
-        x: { min: -lim, max: lim, title: { display: true, text: 'Z-score Harga/m² Kelurahan', color: tickColor, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 } }, grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont() } },
-        y: { min: -lim, max: lim, title: { display: true, text: 'Spatial Lag Tetangga (W·Z)', color: tickColor, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 } }, grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont() } },
-      },
-    },
-  });
-  chartRegistry.set('moran-scatter', chart);
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Moran scatterplot autokorelasi spasial">
+      <line x1="${pad}" y1="${yFor(0).toFixed(1)}" x2="${w - pad}" y2="${yFor(0).toFixed(1)}" stroke="#24304D" stroke-dasharray="3 3"/>
+      <line x1="${xFor(0).toFixed(1)}" y1="${pad}" x2="${xFor(0).toFixed(1)}" y2="${h - pad}" stroke="#24304D" stroke-dasharray="3 3"/>
+      <line x1="${xFor(-maxAbs).toFixed(1)}" y1="${yFor(-maxAbs * moranI).toFixed(1)}" x2="${xFor(maxAbs).toFixed(1)}" y2="${yFor(maxAbs * moranI).toFixed(1)}" stroke="#FFB547" stroke-width="1.3" opacity="0.8"/>
+      ${dots}
+      <text x="${w - pad}" y="${yFor(0) - 5}" fill="#7683A0" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Z</text>
+      <text x="${xFor(0) + 5}" y="${pad + 8}" fill="#7683A0" font-family="Geist Mono, monospace" font-size="9">W·Z</text>
+    </svg>`;
 }
 
-export function renderKelurahanPriceRelChart(canvas, spatialAnalysis, spatialWeights, mode = 'topologi') {
-  if (!canvas || !window.Chart) return;
-  destroyChart('kel-price-rel');
+/** Mini bar list horizontal (dipakai untuk konteks 18 kota BI SHPR). */
+export function renderBarListSvg(container, items) {
+  if (!container || !items?.length) return;
+  const maxAbs = Math.max(...items.map((x) => Math.abs(x.value)), 1);
+  const w = 368;
+  const labelW = 128;
+  const valW = 54;
+  const barW = w - labelW - valW;
+  const rowH = 18;
+  const h = items.length * rowH + 4;
+  const zeroX = labelW + barW * 0.32;
 
-  const tickColor = cssVar('--chart-tick', '#8CB0D1');
-  const gridColor = cssVar('--chart-grid', 'rgba(211,244,255,0.09)');
+  const rows = items
+    .map((it, i) => {
+      const y = i * rowH + 2;
+      const len = (Math.abs(it.value) / maxAbs) * (barW * 0.66);
+      const bx = it.value < 0 ? zeroX - len : zeroX;
+      const color = it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#7683A0';
+      return `
+        <text x="0" y="${y + 11}" fill="${it.highlight ? '#FFB547' : '#A3AEC6'}" font-family="Geist, sans-serif" font-size="10.5">${esc(it.label)}</text>
+        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${Math.max(2, len).toFixed(1)}" height="6" rx="1" fill="${color}"/>
+        <text x="${w}" y="${y + 11}" fill="${it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#EAEEF6'}" text-anchor="end" font-family="Geist Mono, monospace" font-size="10.5">${it.value > 0 ? '+' : ''}${fmtId(it.value, 2)}%</text>`;
+    })
+    .join('');
 
-  if (mode === 'topologi') {
-    const perKota = spatialWeights?.ringkasan_topologi?.per_kota || [];
-    const chart = new window.Chart(canvas, {
-      type: 'bar', plugins: [glass3dBarsPlugin],
-      data: {
-        labels: perKota.map((k) => k.nama.replace('Jakarta ', 'Jkt ').replace('Kepulauan ', 'Kep. ')),
-        datasets: [
-          { label: 'Rata-rata Tetangga (W)', data: perKota.map((k) => k.rata_tetangga), backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, PAL.periwinkle, false), borderColor: PAL.periwinkle, borderWidth: 1, borderRadius: 4, yAxisID: 'y' },
-          { label: 'Rata-rata Jarak SCBD (km)', data: perKota.map((k) => k.rata_jarak_scbd_km), backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, PAL.amber, false), borderColor: PAL.amber, borderWidth: 1, borderRadius: 4, yAxisID: 'y1' },
-        ],
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        layout: { padding: { top: 10, right: 8 } },
-        plugins: {
-          legend: { position: 'top', align: 'start', labels: { color: tickColor, boxWidth: 11, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 }, usePointStyle: true } },
-          tooltip: { ...baseTooltip(), callbacks: { afterTitle: (items) => { const row = perKota[items[0].dataIndex]; return `${row.jumlah_kelurahan} kelurahan · luas rata-rata ${row.rata_luas_km2.toFixed(2)} km²`; } } },
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#EFF9FF', font: { family: "'IBM Plex Sans', sans-serif", size: 10.5, weight: '500' } } },
-          y: { position: 'left', grid: { color: gridColor }, ticks: { color: PAL.periwinkle, font: baseFont() }, title: { display: true, text: 'Derajat W', color: PAL.periwinkle, font: { size: 10 } } },
-          y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: PAL.amber, font: baseFont(), callback: (v) => `${v} km` }, title: { display: true, text: 'Jarak SCBD (km)', color: PAL.amber, font: { size: 10 } } },
-        },
-      },
-    });
-    chartRegistry.set('kel-price-rel', chart);
-    return;
-  }
-
-  if (!spatialAnalysis || spatialAnalysis.status !== 'aktif') return;
-
-  if (mode === 'jarak') {
-    const rel = spatialAnalysis.relationships;
-    const pts = rel?.points || [];
-    const ols = rel?.olsDistance;
-    const kotaColors = { jkt_pusat: PAL.ice, jkt_selatan: PAL.amber, jkt_barat: PAL.periwinkle, jkt_timur: '#5EA0EB', jkt_utara: PAL.crimson, kep_seribu: '#7294B8' };
-    const byKota = new Map();
-    for (const p of pts) {
-      if (!byKota.has(p.wilayah_id)) byKota.set(p.wilayah_id, { label: p.nama_kota, data: [], color: kotaColors[p.wilayah_id] || PAL.ice });
-      byKota.get(p.wilayah_id).data.push({ x: p.jarakScbdKm, y: p.hargaM2Jt, meta: p });
-    }
-    const datasets = Array.from(byKota.values()).map((g) => ({
-      type: 'scatter', label: g.label, data: g.data, backgroundColor: g.color, borderColor: PAL.midnight, borderWidth: 0.8, pointRadius: 5.8, pointHoverRadius: 8,
-    }));
-    if (ols) {
-      datasets.push({
-        type: 'line', label: `Tren OLS (r = ${ols.r.toFixed(2)})`,
-        data: [{ x: ols.minX, y: Math.max(0, ols.intercept + ols.slope * ols.minX) }, { x: ols.maxX, y: Math.max(0, ols.intercept + ols.slope * ols.maxX) }],
-        borderColor: PAL.amber, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, fill: false,
-      });
-    }
-    const chart = new window.Chart(canvas, {
-      type: 'scatter', data: { datasets },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: {
-          legend: { position: 'top', align: 'start', labels: { color: tickColor, boxWidth: 10, font: { family: "'IBM Plex Sans', sans-serif", size: 10 }, usePointStyle: true } },
-          tooltip: {
-            ...baseTooltip(),
-            callbacks: {
-              title: (items) => { const p = items[0]?.raw?.meta; return p ? `Kel. ${p.nama_kel} (${p.nama_kota})` : 'Garis Regresi OLS'; },
-              label: (ctx) => { const p = ctx.raw.meta; return p ? [` Jarak SCBD: ${p.jarakScbdKm.toFixed(2)} km`, ` Harga/m²: Rp${p.hargaM2Jt.toFixed(1)} jt`] : ` Estimasi: Rp${ctx.parsed.y.toFixed(1)} jt/m²`; },
-            },
-          },
-        },
-        scales: {
-          x: { title: { display: true, text: 'Jarak ke Sudirman–SCBD (km)', color: tickColor, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 } }, grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `${v} km` } },
-          y: { title: { display: true, text: 'Median Harga/m² (Rp juta)', color: tickColor, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 } }, grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `Rp${v}jt` } },
-        },
-      },
-    });
-    chartRegistry.set('kel-price-rel', chart);
-    return;
-  }
-
-  const topRows = spatialAnalysis.lisaRows.slice().sort((a, b) => Math.abs(b.selisihTetanggaPct || 0) - Math.abs(a.selisihTetanggaPct || 0)).slice(0, 12);
-  const chart = new window.Chart(canvas, {
-    type: 'bar', plugins: [glass3dBarsPlugin],
-    data: {
-      labels: topRows.map((r) => r.nama_kel),
-      datasets: [
-        { label: 'Harga/m² Kelurahan (Rp jt)', data: topRows.map((r) => Number(r.hargaM2Jt.toFixed(2))), backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, PAL.amber, true), borderColor: PAL.amber, borderWidth: 1, borderRadius: 4 },
-        { label: 'Rata-rata Tetangga (Lag)', data: topRows.map((r) => Number(r.lagHargaM2Jt.toFixed(2))), backgroundColor: (ctx) => makeGlassBarGradient(ctx.chart.ctx, PAL.ice, true), borderColor: PAL.ice, borderWidth: 1, borderRadius: 4 },
-      ],
-    },
-    options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: 8, right: 12 } },
-      plugins: {
-        legend: { position: 'top', align: 'start', labels: { color: tickColor, boxWidth: 10, font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 }, usePointStyle: true } },
-        tooltip: { ...baseTooltip(), callbacks: { afterBody: (items) => { const r = topRows[items[0].dataIndex]; return `Selisih vs tetangga: ${r.selisihTetanggaPct > 0 ? '+' : ''}${r.selisihTetanggaPct.toFixed(1)}% · LISA: ${r.klaster}`; } } },
-      },
-      scales: {
-        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: baseFont(), callback: (v) => `Rp${v}jt` } },
-        y: { grid: { display: false }, ticks: { color: '#EFF9FF', font: { family: "'IBM Plex Sans', sans-serif", size: 10.5 } } },
-      },
-    },
-  });
-  chartRegistry.set('kel-price-rel', chart);
-}
-
-export function resizeAllCharts() {
-  for (const chart of chartRegistry.values()) chart.resize();
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan 18 kota BI SHPR">
+      <line x1="${zeroX.toFixed(1)}" y1="0" x2="${zeroX.toFixed(1)}" y2="${h}" stroke="#24304D" stroke-width="1"/>
+      ${rows}
+    </svg>`;
 }

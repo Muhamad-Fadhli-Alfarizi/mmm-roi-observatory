@@ -1,122 +1,85 @@
 /* ==========================================================================
-   TOKENS — JAKARTA ASSET ROI · CITY LIGHTS DESIGN SYSTEM (3-Layer Tokens)
-   Sumber palet: Lampiran "Timeless Photography City Lights"
-   Layer 1: Primitive  ->  Layer 2: Semantic  ->  Layer 3: Component
+   TOKENS — JAKARTA PROPERTY ROI OBSERVATORY · "CITY LIGHT"
+   Malam di Jakarta dilihat dari atas: latar gelap, data = lampu kota.
+   Self-hosted Geist & Geist Mono (variable WOFF2 subset latin, 51,3 KB).
    ========================================================================== */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/geist.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/geist-mono.woff2') format('woff2');
+}
+
 :root {
-  /* ---------- LAYER 1: PRIMITIVE TOKENS (6 Warna Resmi) ---------- */
-  --city-crimson: #D71432;     /* Lampu rem / peringatan / hotspot */
-  --city-amber: #F88A01;       /* Sodium amber jalan tol / sorotan utama */
-  --city-ice: #D3F4FF;         /* Cahaya putih-biru menara kaca / highlight */
-  --city-periwinkle: #7D77DE;  /* Neon indigo kota malam / seri sekunder */
-  --city-cobalt: #013375;      /* Refleksi biru dalam / permukaan kaca */
-  --city-midnight: #020D1D;    /* Langit malam terdalam / kanvas */
+  /* Warna dasar */
+  --bg-0: #070B14;
+  --bg-1: #0D1424;
+  --bg-2: #141D33;
+  --line: #24304D;
 
-  /* Neutral Ink Ramp (diturunkan dari --city-ice & --city-midnight) */
-  --ink-100: #EFF9FF;
-  --ink-300: #A9C7E2;
-  --ink-500: #7294B8;
-  --ink-900: #020D1D;
+  /* Teks (kontras >= 4,5:1 terhadap --bg-0 / --bg-1) */
+  --text-1: #EAEEF6;
+  --text-2: #A3AEC6;
+  --text-3: #7683A0;
 
-  /* Tipografi (Visual Design Foundations pairing) */
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Dua aksen fungsional + error */
+  --lamp: #FFB547;
+  --lamp-hot: #FFE2A8;
+  --lamp-soft: rgba(255, 181, 71, 0.15);
+  --cyan: #5CC8D7;
+  --cyan-soft: rgba(92, 200, 215, 0.14);
+  --error: #F2777A;
+  --error-soft: rgba(242, 119, 122, 0.14);
 
-  /* Skala Modular */
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 0.9375rem;
-  --text-lg: 1.0625rem;
-  --text-xl: 1.3125rem;
-  --text-2xl: 1.625rem;
-  --text-hero: clamp(1.9rem, 2.9vw, 2.55rem);
+  /* Choropleth "lampu menyala" (rendah -> tinggi, 7 langkah) */
+  --ramp-1: #1A2238;
+  --ramp-2: #2A3050;
+  --ramp-3: #4B3F52;
+  --ramp-4: #8A5A44;
+  --ramp-5: #D98A33;
+  --ramp-6: #FFB547;
+  --ramp-7: #FFE2A8;
 
-  /* Grid Spasi 8pt */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  /* Skala nilai negatif (cyan) */
+  --neg-1: #122334;
+  --neg-2: #1E445A;
+  --neg-3: #368096;
+  --neg-4: #5CC8D7;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-pill: 9999px;
+  /* Tipografi */
+  --font-sans: 'Geist', 'Inter Tight', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
 
-  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dur-fast: 150ms;
-  --dur-base: 240ms;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
 
-  --container-max: 1360px;
-  --topbar-h: 56px;
+  /* Bentuk */
+  --radius-panel: 10px;
+  --radius-ctrl: 6px;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.42);
 
-  --z-bg: 0;
-  --z-base: 2;
-  --z-sticky: 30;
-  --z-hud: 500;
-  --z-tooltip: 700;
+  /* Gerak */
+  --ease-city: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-hover: 160ms;
+  --dur-panel: 280ms;
 
-  /* ---------- LAYER 2: SEMANTIC TOKENS ---------- */
-  --bg-canvas: var(--city-midnight);
-  --bg-glass: linear-gradient(155deg, rgba(1, 51, 117, 0.36), rgba(2, 13, 29, 0.66));
-  --bg-glass-strong: rgba(2, 13, 29, 0.80);
-  --bg-glass-hover: rgba(1, 51, 117, 0.42);
-  --bg-inset: rgba(2, 13, 29, 0.48);
-
-  --border-hairline: rgba(211, 244, 255, 0.12);
-  --border-default: rgba(211, 244, 255, 0.18);
-  --border-strong: rgba(211, 244, 255, 0.42);
-  --specular-top: inset 0 1px 0 rgba(211, 244, 255, 0.16);
-
-  --text-primary: var(--ink-100);
-  --text-secondary: var(--ink-300);
-  --text-muted: var(--ink-500);
-  --text-inverse: var(--ink-900);
-
-  --accent-primary: var(--city-amber);
-  --accent-primary-dim: rgba(248, 138, 1, 0.16);
-  --accent-ice: var(--city-ice);
-  --accent-ice-dim: rgba(211, 244, 255, 0.12);
-  --accent-violet: var(--city-periwinkle);
-  --accent-violet-dim: rgba(125, 119, 222, 0.18);
-  --accent-crimson: var(--city-crimson);
-  --accent-crimson-dim: rgba(215, 20, 50, 0.18);
-
-  /* Status Keandalan & Peringatan */
-  --status-high: var(--city-ice);
-  --status-high-bg: rgba(211, 244, 255, 0.14);
-  --status-mid: var(--city-periwinkle);
-  --status-mid-bg: rgba(125, 119, 222, 0.18);
-  --status-low: var(--city-amber);
-  --status-low-bg: rgba(248, 138, 1, 0.16);
-  --status-danger: var(--city-crimson);
-  --status-danger-bg: rgba(215, 20, 50, 0.18);
-
-  /* LISA Autokorelasi Spasial */
-  --lisa-hh: var(--city-crimson);
-  --lisa-ll: var(--city-periwinkle);
-  --lisa-hl: var(--city-amber);
-  --lisa-lh: var(--city-ice);
-  --lisa-ns: var(--city-cobalt);
-
-  /* ---------- LAYER 3: COMPONENT TOKENS ---------- */
-  --map-bg: var(--city-midnight);
-  --map-mask-color: rgba(2, 13, 29, 0.66);
-  --map-dki-outline: var(--city-ice);
-  --map-selected: var(--city-amber);
-  --map-neighbor: var(--city-ice);
-  --map-arc: var(--city-amber);
-
-  --chart-grid: rgba(211, 244, 255, 0.09);
-  --chart-tick: #8CB0D1;
-  --chart-tooltip-bg: rgba(2, 13, 29, 0.92);
-  --chart-tooltip-border: rgba(211, 244, 255, 0.30);
-
-  --shadow-card: 0 2px 6px rgba(2, 13, 29, 0.50),
-                 0 16px 38px -16px rgba(0, 0, 0, 0.72);
-  --shadow-hud: 0 12px 30px rgba(2, 13, 29, 0.78);
+  /* Layout */
+  --topbar-h: 44px;
+  --panel-w: 400px;
 }
