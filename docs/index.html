@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marketing ROI Observatory — Ad Budget &amp; Mix Simulator</title>
+  <meta name="description" content="Interactive Marketing Mix Modeling (MMM) observatory showing how paid ad channels drive extra sales, where returns flatten, and how to find a smarter budget split." />
+  <meta name="author" content="Muhamad Fadhli Alfarizi" />
+  <meta name="theme-color" content="#070D0B" />
+
+  <!-- Open Graph & Social Card -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Marketing ROI Observatory — Ad Budget &amp; Mix Simulator" />
+  <meta property="og:description" content="Explore diminishing returns across 5 paid channels in 3D and simulate smarter weekly budget splits in real time." />
+  <meta property="og:url" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/" />
+  <meta property="og:image" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/og-image.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Marketing ROI Observatory" />
+  <meta name="twitter:description" content="See which ad channels have room to grow and find the best budget split without spending more." />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070D0B' stroke='%2334D399' stroke-width='2.5'/%3E%3Cpath d='M14 46 C22 44, 24 26, 34 24 C42 22, 46 36, 52 18' fill='none' stroke='%2334D399' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='34' cy='24' r='4.5' fill='%23F59E0B'/%3E%3C/svg%3E" />
+
+  <!-- Anti-FOUC Theme & Embed Detection -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('mmm-obs-theme');
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#F6FAF8' : '#070D0B');
+        var params = new URLSearchParams(window.location.search);
+        if (window.self !== window.top || params.get('embed') === '1') {
+          document.documentElement.classList.add('is-embedded');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/tokens.css?v=1" />
+  <link rel="stylesheet" href="css/base.css?v=1" />
+  <link rel="stylesheet" href="css/components.css?v=1" />
+
+  <!-- Chart.js 4.4.1 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+
+  <!-- Three.js 0.169.0 ES Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to dashboard</a>
+
+  <!-- ==================== STICKY TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#summary" class="brand" id="brand-home" aria-label="Marketing ROI Observatory Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 18 C7 17, 9 9, 13 8 C17 7, 18 14, 21 5" />
+            <circle cx="13" cy="8" r="2.2" fill="#F59E0B" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-title">Marketing ROI <span>Observatory</span></span>
+      </a>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-summary" data-tab="summary" aria-selected="true" aria-controls="panel-summary">
+          <span class="tab-num">01</span><span>Summary</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-channels" data-tab="channels" aria-selected="false" aria-controls="panel-channels">
+          <span class="tab-num">02</span><span>Channel Performance</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-simulator" data-tab="simulator" aria-selected="false" aria-controls="panel-simulator">
+          <span class="tab-num">03</span><span>Budget Simulator</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-trust" data-tab="trust" aria-selected="false" aria-controls="panel-trust">
+          <span class="tab-num">04</span><span>Model Trust</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <a href="https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm hide-in-embed" aria-label="View source on GitHub">
+          <span data-icon="github" data-icon-size="14"></span>
+          <span class="topbar-link-label">GitHub</span>
+        </a>
+        <a href="https://muhamad-fadhli-alfarizi.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm hide-in-embed" aria-label="Back to Portfolio">
+          <span class="topbar-link-label">Portfolio</span>
+          <span data-icon="arrowUpRight" data-icon-size="14"></span>
+        </a>
+        <button type="button" id="theme-toggle" class="btn btn-icon" aria-label="Switch color theme" title="Toggle dark or light theme">
+          <span id="theme-icon-wrap" data-icon="sun" data-icon-size="16"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main id="main-content" class="app-container">
+    <div id="boot-status" class="boot-banner">Loading verified model results...</div>
+
+    <!-- ==================== TAB 01: SUMMARY ==================== -->
+    <section id="panel-summary" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-summary" hidden>
+      <div class="takeaway-banner">
+        <span class="takeaway-icon" data-icon="sparkles" data-icon-size="18"></span>
+        <div class="takeaway-body">
+          <span class="takeaway-label">Key Takeaway</span>
+          <p class="takeaway-text" id="insight-summary"></p>
+        </div>
+      </div>
+
+      <div class="hero-grid">
+        <div class="hero-left">
+          <div class="hero-copy">
+            <span class="hero-meta-line">
+              <span class="hero-meta-dot" aria-hidden="true"></span>
+              <span id="hero-dataset-pill" class="mono">208 Weeks · 5 Paid Channels</span>
+            </span>
+            <h1 class="hero-title">Where every ad dollar <em>actually</em> pays back.</h1>
+            <p class="hero-lead">
+              See how much revenue your ads truly generate beyond organic demand, spot channels that are maxed out, and test smarter budget splits before spending a dollar more.
+            </p>
+            <div class="hero-cta-row">
+              <button type="button" class="btn btn-primary" data-jump-tab="simulator">
+                <span data-icon="sliders" data-icon-size="14"></span>
+                <span>Open Budget Simulator</span>
+              </button>
+              <button type="button" class="btn" data-jump-tab="channels">
+                <span data-icon="trendingUp" data-icon-size="14"></span>
+                <span>Compare Channels</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-grid-4" id="summary-kpi-grid"></div>
+        </div>
+
+        <!-- Single live 3D / 2D Landscape stage host (re-parented into Tab 03 when opened) -->
+        <div class="landscape-host" id="landscape-host-summary">
+          <div class="landscape-stage" id="landscape-stage">
+            <div class="landscape-head">
+              <div class="landscape-head-copy">
+                <h2 class="landscape-title">Ad Budget Landscape</h2>
+                <p class="landscape-guide">
+                  Higher hills = more sales. <span class="dot-gold" aria-hidden="true"></span><strong>Gold dot</strong> = current budget. <span class="dot-emerald" aria-hidden="true"></span><strong>Green ring</strong> = smarter split. Drag to rotate.
+                </p>
+              </div>
+              <span class="landscape-mode-badge" id="landscape-mode-badge">3D Live</span>
+            </div>
+
+            <div class="landscape-viewport" id="landscape-viewport" aria-label="Interactive Ad Budget Landscape showing 5 marketing channel response hills">
+              <div class="landscape-hover-card" id="landscape-hover-card" role="status" aria-live="polite"></div>
+
+              <div class="landscape-controls" role="group" aria-label="Landscape camera view">
+                <button type="button" class="stage-btn is-active" data-stage-view="all">All Channels</button>
+                <button type="button" class="stage-btn" data-stage-view="top">Top View</button>
+                <button type="button" class="stage-btn" data-stage-view="reset">Reset</button>
+              </div>
+
+              <div class="landscape-legend" aria-hidden="true">
+                <span class="legend-swatch"><i style="background: var(--status-grow)"></i>Room to Grow</span>
+                <span class="legend-swatch"><i style="background: var(--status-balanced)"></i>Balanced</span>
+                <span class="legend-swatch"><i style="background: var(--status-maxed)"></i>Maxed Out</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-Chart Row (Strictly max 2 charts per row) -->
+      <div class="charts-grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Actual vs. Predicted Weekly Sales</h2>
+              <p class="card-subtitle">How to read this: closely matching lines mean the model tracks real sales well, including the final 6 unseen months.</p>
+            </div>
+            <div class="card-controls">
+              <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-actual-pred" title="Download chart as PNG">
+                <span data-icon="image" data-icon-size="13"></span><span>PNG</span>
+              </button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-actual-pred" aria-label="Actual versus predicted weekly sales line chart"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Where Sales Come From</h2>
+              <p class="card-subtitle" id="decomp-subtitle">How to read this: organic demand builds the base; colored steps show extra sales added by each ad channel.</p>
+            </div>
+            <div class="card-controls">
+              <div class="segmented" role="group" aria-label="Sales breakdown view">
+                <button type="button" class="seg-btn is-active" data-decomp-mode="waterfall">Summary</button>
+                <button type="button" class="seg-btn" data-decomp-mode="stacked">Over Time</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-decomp" title="Download chart as PNG">
+                <span data-icon="image" data-icon-size="13"></span><span>PNG</span>
+              </button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-decomp" aria-label="Sales breakdown showing organic baseline and paid channel contributions"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 02: CHANNEL PERFORMANCE ==================== -->
+    <section id="panel-channels" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-channels" hidden>
+      <div class="takeaway-banner">
+        <span class="takeaway-icon" data-icon="trendingUp" data-icon-size="18"></span>
+        <div class="takeaway-body">
+          <span class="takeaway-label">Channel Insight</span>
+          <p class="takeaway-text" id="insight-channels"></p>
+        </div>
+      </div>
+
+      <div class="charts-grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Spend Sweet Spot Curves</h2>
+              <p class="card-subtitle">How to read this: steeper slopes mean strong growth left. Flatter curves mean extra spend adds fewer new sales.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-curves" title="Download chart as PNG">
+              <span data-icon="image" data-icon-size="13"></span><span>PNG</span>
+            </button>
+          </div>
+          <div class="chip-row" id="curve-focus-chips" style="margin-bottom: 14px;"></div>
+          <div class="chart-box chart-box--tall">
+            <canvas id="chart-curves" aria-label="Spend sweet spot curves showing diminishing returns per channel"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Return per $1 Spent (Likely Range)</h2>
+              <p class="card-subtitle">How to read this: wider bars show more uncertainty. Stay right of the dashed $1.00 break-even line to earn back your spend.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-export-png="chart-forest" title="Download chart as PNG">
+              <span data-icon="image" data-icon-size="13"></span><span>PNG</span>
+            </button>
+          </div>
+          <div class="chart-box chart-box--tall">
+            <canvas id="chart-forest" aria-label="Channel return per dollar spent with 95 percent likely range"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 class="card-title">Channel Scorecard</h2>
+            <p class="card-subtitle">Click any column header to sort channels by weekly spend, average return, next-dollar return, or carryover time.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="channels-table">
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-btn" data-sort="label">Channel</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="avg_weekly_spend">Weekly Spend</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="spend_share_pct">Spend Share</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="revenue_share_pct">Sales Share</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="avg_roi">Return per $1 (95% Range)</button></th>
+                <th class="is-num"><button type="button" class="sort-btn is-sorted" data-sort="current_mroi">Next $1 Return</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="adstock_half_life_weeks">Carryover</button></th>
+                <th class="is-num"><button type="button" class="sort-btn" data-sort="saturation_pct">Curve Filled</button></th>
+                <th><button type="button" class="sort-btn" data-sort="status">Status</button></th>
+              </tr>
+            </thead>
+            <tbody id="channels-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== TAB 03: BUDGET SIMULATOR ==================== -->
+    <section id="panel-simulator" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-simulator" hidden>
+      <div class="takeaway-banner">
+        <span class="takeaway-icon" data-icon="compass" data-icon-size="18"></span>
+        <div class="takeaway-body">
+          <span class="takeaway-label">Live Recommendation</span>
+          <p class="takeaway-text" id="insight-simulator"></p>
+        </div>
+      </div>
+
+      <div class="preset-bar">
+        <div class="preset-group">
+          <button type="button" class="btn btn-primary" id="btn-preset-optimal">
+            <span data-icon="sparkles" data-icon-size="14"></span>
+            <span>Find Best Budget Split</span>
+          </button>
+          <button type="button" class="btn" id="btn-preset-cut">Efficiency Cut (-15%)</button>
+          <button type="button" class="btn" id="btn-preset-growth">Growth Push (+25%)</button>
+          <button type="button" class="btn btn-ghost" id="btn-preset-reset">
+            <span data-icon="rotateCcw" data-icon-size="13"></span>
+            <span>Reset</span>
+          </button>
+        </div>
+        <div class="preset-group">
+          <label class="toggle-wrap" for="toggle-lock-total">
+            <input type="checkbox" class="toggle-input" id="toggle-lock-total" checked />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span>Keep Total Budget Same</span>
+          </label>
+          <button type="button" class="btn btn-sm" id="btn-export-csv">
+            <span data-icon="download" data-icon-size="13"></span>
+            <span>Export Plan CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Impact Comparison Strip -->
+      <div class="impact-strip" id="sim-impact-strip"></div>
+
+      <div class="sim-workspace">
+        <!-- Left: Master Budget Slider + 5 Tactile Channel Cards -->
+        <div class="sliders-stack">
+          <div class="master-budget-card">
+            <div class="slider-head">
+              <div class="slider-title-row">
+                <span data-icon="sliders" data-icon-size="15" style="color: var(--accent-emerald)"></span>
+                <span class="slider-name">Total Weekly Ad Budget</span>
+              </div>
+              <span class="delta-pill delta-flat" id="master-budget-delta">0.0%</span>
+            </div>
+            <div class="range-wrap">
+              <input type="range" class="slider-input" id="master-budget-slider" aria-label="Total weekly ad budget slider" />
+            </div>
+            <div class="slider-foot">
+              <span class="slider-spend" id="master-budget-value">$0 / wk</span>
+              <span class="slider-cue">Drag to test cuts (-30%) or growth (+50%)</span>
+            </div>
+            <div class="slider-legend-row" aria-hidden="true">
+              <span class="legend-swatch"><span class="range-marker-curr" style="position:static;transform:none;display:inline-block;height:11px;vertical-align:middle;"></span> Current spend</span>
+              <span class="legend-swatch"><span class="range-marker-opt" style="position:static;transform:none;display:inline-block;width:9px;height:9px;vertical-align:middle;"></span> Best split target</span>
+            </div>
+          </div>
+
+          <div id="channel-sliders-container" class="sliders-stack"></div>
+        </div>
+
+        <!-- Right: Re-parented Live 3D/2D Stage + Grouped Bar Comparison -->
+        <div class="sim-right-stack">
+          <div class="landscape-host" id="landscape-host-sim"></div>
+
+          <article class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Current Plan vs. Your New Plan</h2>
+                <p class="card-subtitle">How to read this: compare weekly spend and expected ad-driven sales side by side for each channel.</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Comparison metric">
+                <button type="button" class="seg-btn is-active" data-sim-chart-mode="spend">Spend</button>
+                <button type="button" class="seg-btn" data-sim-chart-mode="revenue">Sales</button>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-sim-compare" aria-label="Comparison chart of current plan versus simulated plan"></canvas>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 04: MODEL TRUST ==================== -->
+    <section id="panel-trust" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-trust" hidden>
+      <article class="card">
+        <div class="trust-hero">
+          <div>
+            <span class="takeaway-label" style="display:inline-block;margin-bottom:8px;">Can You Trust These Numbers?</span>
+            <h2 class="trust-headline" id="trust-headline"></h2>
+            <p class="card-subtitle" id="trust-summary" style="font-size: 0.95rem; line-height: 1.55;"></p>
+          </div>
+          <div class="trust-mini-metrics" id="trust-mini-metrics"></div>
+        </div>
+      </article>
+
+      <div class="explainer-grid-2">
+        <article class="card">
+          <div class="card-header" style="margin-bottom: 10px;">
+            <div class="card-title-group">
+              <h3 class="card-title">How Ad Carryover Works</h3>
+            </div>
+            <span data-icon="clock" data-icon-size="18" style="color: var(--accent-emerald)"></span>
+          </div>
+          <p class="card-subtitle" style="line-height: 1.6;">
+            Ads do not stop working the instant a campaign ends. Brand channels like TV and Outdoor linger in memory for several weeks, while Search drives immediate clicks. The model tracks this fade-out curve so long-term brand channels receive fair credit instead of only last-click credit.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="card-header" style="margin-bottom: 10px;">
+            <div class="card-title-group">
+              <h3 class="card-title">Why Returns Eventually Flatten</h3>
+            </div>
+            <span data-icon="layers" data-icon-size="18" style="color: var(--accent-gold)"></span>
+          </div>
+          <p class="card-subtitle" style="line-height: 1.6;">
+            Doubling a channel's budget rarely doubles sales. Early dollars reach eager new buyers; later dollars repeatedly hit the same audience. Moving budget off a flat plateau onto a steeper curve unlocks more total revenue without raising your overall ad spend.
+          </p>
+        </article>
+      </div>
+
+      <div class="callout-honest">
+        <span class="callout-icon" data-icon="alertTriangle" data-icon-size="18"></span>
+        <div>
+          <strong>Honest Limitation:</strong> Historical weekly data measures strong patterns, not guaranteed cause-and-effect. In real marketing teams, pair this simulator with occasional live holdout tests (such as geo-lift experiments) to calibrate channel returns even more tightly. Data shown here comes from Meta Robyn's public simulated weekly benchmark (<code>dt_simulated_weekly</code>, 208 weeks, 2015–2019).
+        </div>
+      </div>
+
+      <!-- Progressive Disclosure Accordion (Collapsed by Default) -->
+      <div class="accordion">
+        <button type="button" class="accordion-trigger" id="tech-accordion-btn" aria-expanded="false" aria-controls="tech-accordion-panel">
+          <div>
+            <span class="accordion-title">Under the Hood: Technical Statistics &amp; Diagnostics</span>
+            <span class="accordion-sub">Inspect out-of-sample holdout metrics, honest p-value checks, Hill &amp; Adstock parameters, VIF, correlation heatmap, and residual plots.</span>
+          </div>
+          <span class="accordion-chevron" data-icon="chevronDown" data-icon-size="20"></span>
+        </button>
+
+        <div class="accordion-panel" id="tech-accordion-panel" role="region" aria-labelledby="tech-accordion-btn">
+          <div>
+            <h3 class="card-title" style="margin-bottom: 12px;">1. Out-of-Sample Validation vs. Organic-Only Baseline</h3>
+            <div class="table-wrap">
+              <table class="data-table" id="validation-table">
+                <thead>
+                  <tr>
+                    <th>Model Specification</th>
+                    <th class="is-num">Train R² (182w)</th>
+                    <th class="is-num">Train MAPE</th>
+                    <th class="is-num">Test R² (26w)</th>
+                    <th class="is-num">Test MAPE</th>
+                    <th class="is-num">Test NRMSE</th>
+                  </tr>
+                </thead>
+                <tbody id="validation-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="card-title" style="margin-bottom: 12px;">2. Residual Diagnostic Tests (Truthful Thresholds)</h3>
+            <div class="diag-grid" id="diagnostic-cards-grid"></div>
+          </div>
+
+          <div>
+            <h3 class="card-title" style="margin-bottom: 12px;">3. Fitted Econometric Parameters &amp; Multicollinearity (VIF)</h3>
+            <div class="table-wrap">
+              <table class="data-table" id="params-table">
+                <thead>
+                  <tr>
+                    <th>Channel</th>
+                    <th class="is-num">β (Scale)</th>
+                    <th class="is-num">θ (Adstock)</th>
+                    <th class="is-num">α (Shape)</th>
+                    <th class="is-num">γ (Half-Sat)</th>
+                    <th class="is-num">mROI (95% CI)</th>
+                    <th class="is-num">VIF</th>
+                  </tr>
+                </thead>
+                <tbody id="params-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="charts-grid-2">
+            <article class="card card-tight">
+              <div class="card-title-group" style="margin-bottom: 12px;">
+                <h3 class="card-title" style="font-size: 1rem;">Spend Correlation Matrix</h3>
+                <p class="card-subtitle">Pairwise Pearson correlation across weekly paid channel spend.</p>
+              </div>
+              <div class="heatmap-wrap" id="corr-heatmap"></div>
+            </article>
+
+            <article class="card card-tight">
+              <div class="card-header" style="margin-bottom: 10px;">
+                <div class="card-title-group">
+                  <h3 class="card-title" style="font-size: 1rem;">Residual Diagnostics</h3>
+                  <p class="card-subtitle">Check prediction alignment and leftover weekly errors.</p>
+                </div>
+                <div class="segmented" role="group" aria-label="Residual chart view">
+                  <button type="button" class="seg-btn is-active" data-resid-mode="scatter">Actual vs Pred</button>
+                  <button type="button" class="seg-btn" data-resid-mode="time">Over Time</button>
+                </div>
+              </div>
+              <div class="chart-box chart-box--sm">
+                <canvas id="chart-residuals" aria-label="Residual diagnostic chart"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <div class="formula-grid">
+            <div class="formula-box">
+              <div class="formula-title">Geometric Adstock (Carryover)</div>
+              <code class="formula-code">A[c,t] = X[c,t] + θ[c] · A[c,t-1] ,   A*[x] = x / (1 - θ[c])</code>
+            </div>
+            <div class="formula-box">
+              <div class="formula-title">Hill Saturation (Diminishing Returns)</div>
+              <code class="formula-code">f[c](x) = β[c] · A*(x)^α[c] / (A*(x)^α[c] + γ[c]^α[c])</code>
+            </div>
+            <div class="formula-box">
+              <div class="formula-title">Non-Negative Ridge Objective</div>
+              <code class="formula-code">min ||y - Xb||² + λ||b_media||²  subject to  β[c] ≥ 0</code>
+            </div>
+            <div class="formula-box">
+              <div class="formula-title">Analytical Marginal ROI</div>
+              <code class="formula-code">mROI[c](x) = df[c]/dx = β·α·γ^α·A*^(α-1) / ((A*^α+γ^α)²·(1-θ))</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="app-footer">
+    <div>
+      Built by <strong>Muhamad Fadhli Alfarizi</strong> · Statistics, Universitas Padjadjaran · Data provenance: Meta Robyn <a href="https://github.com/facebookexperimental/Robyn" target="_blank" rel="noopener noreferrer">dt_simulated_weekly</a> (208 weeks, 2015–2019).
+    </div>
+    <div id="footer-meta" class="mono"></div>
+  </footer>
+
+  <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
