@@ -1,0 +1,2 @@
+# Folder ini menampung sampel CSV sah milik pengguna (salin dari data/templates/).
+# Jalankan: Rscript data-pipeline/04_aggregate_user_samples.R

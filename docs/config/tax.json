@@ -1,0 +1,95 @@
+{
+  "tanggal_pembaruan": "2026-12-25",
+  "cakupan_regulasi": "Provinsi DKI Jakarta & Nasional (Indonesia)",
+  "catatan_umum": "Tarif pajak, batas bebas pajak (NPOPTKP/NJOPTKP), dan biaya transaksi dapat berubah sewaktu-waktu. Selalu verifikasi dengan aturan terbaru Bapenda DKI Jakarta, DJP, BPN, serta PPAT/notaris sebelum menandatangani transaksi.",
+  "bphtb": {
+    "nama": "Bea Perolehan Hak atas Tanah dan Bangunan (BPHTB)",
+    "tarif": 0.05,
+    "npoptkp_pertama_idr": 250000000,
+    "npoptkp_kedua_idr": 0,
+    "npoptkp_waris_idr": 1000000000,
+    "ditanggung_oleh": "Pembeli",
+    "dasar_hukum": "Perda Provinsi DKI Jakarta No. 1 Tahun 2024",
+    "tanggal_berlaku": "2024-01-05",
+    "url_referensi": "https://peraturan.bpk.go.id/",
+    "status_verifikasi": "terverifikasi_regulasi",
+    "catatan_verifikasi": "NPOPTKP Rp250 juta hanya berlaku untuk perolehan hak pertama di DKI Jakarta (Rp0 untuk perolehan kedua dst.; Rp1 miliar untuk hibah wasiat/waris sedarah satu derajat). Verifikasi kebijakan insentif/diskon terbaru Bapenda DKI."
+  },
+  "pbb_p2": {
+    "nama": "Pajak Bumi dan Bangunan Perdesaan & Perkotaan (PBB-P2)",
+    "tarif": 0.005,
+    "njoptkp_idr": 60000000,
+    "persentase_njkp_hunian": 0.40,
+    "persentase_njkp_non_hunian": 0.60,
+    "ditanggung_oleh": "Pemilik (tahunan)",
+    "dasar_hukum": "Perda Provinsi DKI Jakarta No. 1 Tahun 2024 & Pergub DKI Jakarta No. 17 Tahun 2024",
+    "tanggal_berlaku": "2024-01-05",
+    "url_referensi": "https://bapenda.jakarta.go.id/",
+    "status_verifikasi": "terverifikasi_regulasi",
+    "catatan_verifikasi": "Dihitung atas NJOP (bukan harga pasar). Kalkulator menyediakan input rasio estimasi NJOP terhadap harga beli karena data NJOP terbuka per kecamatan tidak tersedia. Verifikasi dengan SPPT PBB-P2 terbaru."
+  },
+  "pph_penjual": {
+    "nama": "PPh Final Pengalihan Hak atas Tanah dan/atau Bangunan",
+    "tarif": 0.025,
+    "ditanggung_oleh": "Penjual (saat menjual kembali)",
+    "dasar_hukum": "PP No. 34 Tahun 2016",
+    "tanggal_berlaku": "2016-09-07",
+    "url_referensi": "https://peraturan.bpk.go.id/",
+    "status_verifikasi": "terverifikasi_regulasi",
+    "catatan_verifikasi": "Tarif umum 2,5% dari nilai bruto pengalihan hak. Verifikasi pengecualian khusus (mis. RS/RSS pengembang atau hibah tertentu) dengan aturan DJP terbaru."
+  },
+  "ppat_ajb": {
+    "nama": "Honorarium PPAT untuk Akta Jual Beli (AJB)",
+    "ditanggung_oleh": "Kesepakatan pembeli & penjual (default dihitung 100% pembeli sebagai estimasi konservatif)",
+    "dasar_hukum": "Permen ATR/Kepala BPN No. 33 Tahun 2021",
+    "tanggal_berlaku": "2021-09-14",
+    "url_referensi": "https://www.hukumonline.com/",
+    "status_verifikasi": "terverifikasi_regulasi",
+    "catatan_verifikasi": "Batas tarif maksimum berjenjang sudah termasuk honorarium saksi. Belum termasuk akta notaris lain (PPJB, APHT, SKMHT) jika menggunakan KPR.",
+    "jenjang": [
+      { "batas_atas_idr": 500000000, "tarif_maks": 0.01 },
+      { "batas_atas_idr": 1000000000, "tarif_maks": 0.0075 },
+      { "batas_atas_idr": 2500000000, "tarif_maks": 0.005 },
+      { "batas_atas_idr": null, "tarif_maks": 0.0025 }
+    ]
+  },
+  "balik_nama_bpn_estimasi": {
+    "nama": "Estimasi Biaya Balik Nama, Cek Sertifikat & Validasi BPN",
+    "tarif": 0.002,
+    "ditanggung_oleh": "Pembeli",
+    "dasar_hukum": "Estimasi praktik pasar (PNBP riil mengikuti PP Tarif PNBP ATR/BPN berdasarkan nilai tanah)",
+    "tanggal_berlaku": null,
+    "status_verifikasi": "asumsi_pasar",
+    "catatan_verifikasi": "Asumsi default 0,2% dari harga beli — verifikasi perhitungan PNBP resmi di Kantor Pertanahan setempat."
+  },
+  "provisi_admin_kpr": {
+    "nama": "Estimasi Provisi, Administrasi, Appraisal & Asuransi KPR",
+    "tarif": 0.015,
+    "ditanggung_oleh": "Pembeli (khusus skema KPR)",
+    "dasar_hukum": "Praktik bank umum (tidak bertarif tunggal nasional)",
+    "tanggal_berlaku": null,
+    "status_verifikasi": "asumsi_pasar",
+    "catatan_verifikasi": "Asumsi default 1,5% dari plafon pinjaman KPR — verifikasi langsung dengan penawaran bank penyedia KPR."
+  },
+  "komisi_agen_jual": {
+    "nama": "Estimasi Komisi Agen/Broker Saat Penjualan",
+    "tarif": 0.025,
+    "ditanggung_oleh": "Penjual (dapat diubah, 0% jika jual langsung tanpa agen)",
+    "dasar_hukum": "Praktik pasar properti sekunder di Indonesia (umumnya 2%–3%)",
+    "tanggal_berlaku": null,
+    "status_verifikasi": "asumsi_pasar",
+    "catatan_verifikasi": "Bukan tarif regulasi — sesuaikan dengan perjanjian pemasaran broker atau isi 0% bila tanpa perantara."
+  },
+  "pajak_aset_pembanding": {
+    "deposito_pph_final": {
+      "tarif": 0.20,
+      "dasar_hukum": "PP No. 131 Tahun 2000",
+      "status_verifikasi": "terverifikasi_regulasi"
+    },
+    "sbn_kupon_pph_final": {
+      "tarif": 0.10,
+      "dasar_hukum": "PP No. 91 Tahun 2021",
+      "status_verifikasi": "terverifikasi_regulasi"
+    }
+  }
+}

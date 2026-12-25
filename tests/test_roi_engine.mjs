@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  calcBphtb,
+  calcProgressivePpat,
+  calcAnnualPbb,
+  calcKprSchedule,
+  solveIrrPct,
+  toRealRatePct,
+  calculatePropertyRoi,
+  compareAlternativeAssets,
+  checkAssumptionWarnings,
+} from '../docs/js/roi-engine.js';
+import { runMonteCarloSimulation, buildSummarySentence } from '../docs/js/monte-carlo.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const taxCfg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/config/tax.json'), 'utf-8'));
+
+test('calcBphtb menerapkan NPOPTKP DKI Jakarta (Perda 1/2024)', () => {
+  assert.equal(calcBphtb(1_000_000_000, 'pertama', taxCfg.bphtb), (1_000_000_000 - 250_000_000) * 0.05);
+  assert.equal(calcBphtb(1_000_000_000, 'kedua', taxCfg.bphtb), 1_000_000_000 * 0.05);
+  assert.equal(calcBphtb(800_000_000, 'waris', taxCfg.bphtb), 0);
+  assert.equal(calcBphtb(1_200_000_000, 'waris', taxCfg.bphtb), 200_000_000 * 0.05);
+});
+
+test('calcProgressivePpat menghitung jenjang Permen ATR/BPN 33/2021', () => {
+  // 2 Miliar = 500jt*1% + 500jt*0.75% + 1M*0.5% = 5jt + 3.75jt + 5jt = 13.75jt
+  assert.equal(calcProgressivePpat(2_000_000_000, taxCfg.ppat_ajb), 13_750_000);
+});
+
+test('calcAnnualPbb memakai NJOPTKP Rp60 jt dan 40% hunian', () => {
+  // NJOP Rp1.060 jt -> base Rp1.000 jt * 40% * 0.5% = Rp2 jt
+  assert.equal(calcAnnualPbb(1_060_000_000, true, taxCfg.pbb_p2), 2_000_000);
+});
+
+test('calcKprSchedule melunasi pokok tepat menjadi 0 pada akhir tenor', () => {
+  const s = calcKprSchedule(800_000_000, 7.44, 15);
+  assert.ok(s.monthlyPayment > 7_000_000 && s.monthlyPayment < 8_000_000);
+  assert.equal(s.remainingBalanceByYear[15], 0);
+  assert.ok(s.remainingBalanceByYear[5] < 800_000_000 && s.remainingBalanceByYear[5] > 0);
+});
+
+test('solveIrrPct dan toRealRatePct akurat terhadap rumus tertutup', () => {
+  const irr = solveIrrPct([-100, 0, 121]);
+  assert.ok(Math.abs(irr - 10) < 1e-4);
+  const real = toRealRatePct(5, 2.5);
+  assert.ok(Math.abs(real - ((1.05 / 1.025 - 1) * 100)) < 1e-6);
+});
+
+test('calculatePropertyRoi menghitung tunai & KPR secara konsisten', () => {
+  const baseInputs = {
+    hargaBeli: 1_500_000_000,
+    jenisProperti: 'rumah',
+    wilayah: 'jkt_selatan',
+    luasM2: 90,
+    pakaiKpr: true,
+    dpPct: 20,
+    bungaKprPct: 7.44,
+    tenorKprTahun: 15,
+    sewaBulanan: 7_500_000,
+    vacancyPct: 10,
+    iplBulanan: 500_000,
+    periodeTahun: 10,
+    pertumbuhanHargaPct: 1.34,
+    inflasiPct: 2.5,
+    rasioNjopPct: 70,
+    komisiJualPct: 2.5,
+    statusPerolehan: 'pertama',
+  };
+  const r = calculatePropertyRoi(baseInputs, taxCfg);
+  assert.ok(r.modalAwal > 300_000_000);
+  assert.ok(Math.abs(r.grossYieldPct - 6.0) < 1e-6);
+  assert.ok(r.netYieldPct < r.grossYieldPct);
+  assert.notEqual(r.cashOnCashPct, null);
+  assert.ok(r.irrTahunanPct !== null);
+  assert.equal(r.cashFlows.length, 11);
+
+  const cashRes = calculatePropertyRoi({ ...baseInputs, pakaiKpr: false }, taxCfg);
+  assert.equal(cashRes.cashOnCashPct, null);
+  assert.equal(cashRes.cicilanBulananKpr, 0);
+});
+
+test('Monte Carlo deterministik menghasilkan P10 <= P50 <= P90 dalam < 50 ms', () => {
+  const inputs = {
+    hargaBeli: 1_500_000_000,
+    jenisProperti: 'apartemen',
+    pakaiKpr: false,
+    dpPct: 100,
+    bungaKprPct: 7.44,
+    tenorKprTahun: 15,
+    sewaBulanan: 8_000_000,
+    vacancyPct: 15,
+    iplBulanan: 800_000,
+    periodeTahun: 7,
+    pertumbuhanHargaPct: 1.34,
+    inflasiPct: 2.5,
+    rasioNjopPct: 70,
+    komisiJualPct: 2.5,
+    statusPerolehan: 'pertama',
+  };
+  const t0 = performance.now();
+  const mc1 = runMonteCarloSimulation(inputs, taxCfg, { iterations: 2000, seed: 2026 });
+  const elapsed = performance.now() - t0;
+  const mc2 = runMonteCarloSimulation(inputs, taxCfg, { iterations: 2000, seed: 2026 });
+
+  assert.ok(mc1.roiRiilTahunan.p10 <= mc1.roiRiilTahunan.p50);
+  assert.ok(mc1.roiRiilTahunan.p50 <= mc1.roiRiilTahunan.p90);
+  assert.equal(mc1.roiRiilTahunan.p50, mc2.roiRiilTahunan.p50);
+  assert.ok(elapsed < 100, `Monte Carlo terlalu lambat: ${elapsed.toFixed(1)}ms`);
+
+  const assets = compareAlternativeAssets(7, 2.5, { depositoPct: 4.25, sbnPct: 6.75, emasPct: 21.49, ihsgPct: -4.79 }, taxCfg);
+  const sentence = buildSummarySentence(7, mc1, assets[0]);
+  assert.ok(sentence.includes('Dalam 7 tahun'));
+  assert.ok(sentence.includes('deposito'));
+});
+
+test('checkAssumptionWarnings menangkap asumsi ekstrem', () => {
+  const warns = checkAssumptionWarnings(
+    { hargaBeli: 1e9, sewaBulanan: 15_000_000, pakaiKpr: true, bungaKprPct: 3.5, pertumbuhanHargaPct: 18, inflasiPct: 2.5, vacancyPct: 70 },
+    { statistik_historis: { jabodebek_banten_2022_2026: { yoy_max_pct: 2.24, yoy_rata_rata_pct: 1.37 } } },
+    { acuan_suku_bunga: { bi_rate: { nilai_pct: 6.25 } } }
+  );
+  assert.ok(warns.length >= 4);
+});

@@ -1,239 +1,264 @@
 /**
- * Application Entrypoint — State Management, Tab Router, Theme Sync,
- * Live Simulator Wiring & Single-Stage 3D/2D Landscape Re-parenting.
+ * Entrypoint Utama — Jakarta Asset ROI
+ * Memuat JSON nyata (BI SHPR, geoBoundaries, LPS/Yahoo Benchmarks, agregat wilayah, config/tax.json),
+ * mengatur 4 tab, sinkronisasi tema dark/light, peta choropleth 6 wilayah, dan Kalkulator ROI + Monte Carlo.
  */
 
 import { hydrateIcons, iconSvg } from './icons.js';
+import { createJakartaMap } from './jakarta-map.js';
 import {
-  evaluateMix,
-  marginalRoi,
-  optimizeBudget,
-  rebalanceLockedTotal,
-  scaleMixToBudget,
-} from './optimizer.js';
-import { createAdBudgetLandscape } from './topography-3d.js';
+  calculatePropertyRoi,
+  compareAlternativeAssets,
+  checkAssumptionWarnings,
+} from './roi-engine.js';
+import { runMonteCarloSimulation, buildSummarySentence } from './monte-carlo.js';
 import {
-  renderActualVsPredicted,
-  renderDecomposition,
-  renderSaturationCurves,
-  renderRoiForestPlot,
-  renderSimCompare,
-  renderResidualsChart,
+  renderIhprTrend,
+  renderShprDetail,
+  render18KotaChart,
+  renderMonteCarloChart,
+  renderAssetCompareChart,
   exportChartPng,
   resizeAllCharts,
 } from './charts.js';
 import {
-  fmtMoneyFull,
+  fmtPct,
   renderSummaryKpis,
-  renderHoverCard,
-  renderChannelsTable,
-  renderImpactStrip,
-  buildDynamicRecommendation,
-  renderChannelSliders,
-  updateSliderReadoutsFast,
-  renderTrustSection,
-  renderCorrelationHeatmap,
-  exportPlanCsv,
+  renderMapHoverCard,
+  renderRegionInspector,
+  renderRegionsTable,
+  renderCalcKpis,
+  renderCostBreakdown,
+  renderTrustTables,
+  exportCalcCsv,
 } from './ui.js';
 
 const state = {
-  summary: null,
-  activeTab: 'summary',
+  market: null,
+  benchmarks: null,
+  regionMetrics: null,
+  geojson: null,
+  taxCfg: null,
   theme: document.documentElement.getAttribute('data-theme') || 'dark',
-  decompMode: 'waterfall',
-  curveFocus: 'all',
-  sortKey: 'current_mroi',
-  sortDir: 'desc',
-  simSpend: {},
-  locks: {},
-  lockTotal: true,
-  lockedTotalTarget: 0,
-  simChartMode: 'spend',
-  residMode: 'scatter',
-  accordionOpen: false,
-  chartsReady: {
-    summary: false,
-    channels: false,
-    simulator: false,
-    residuals: false,
-  },
-  landscape: null,
-  baseEval: null,
-  simEval: null,
+  activeTab: 'ringkasan',
+  selectedRegionId: 'jkt_selatan',
+  mapMetric: 'kelengkapan',
+  ihprTipe: 'total',
+  shprMode: 'skema',
+  mapInstance: null,
+  chartsReady: { ringkasan: false, wilayah: false, kalkulator: false },
+  lastCalc: null,
 };
 
-function currentTotalBaseline() {
-  return state.summary.channels.reduce((s, c) => s + c.avg_weekly_spend, 0);
-}
-
-function updateThemeButtonIcon() {
+function updateThemeIcon() {
   const wrap = document.getElementById('theme-icon-wrap');
-  if (wrap) {
-    wrap.innerHTML = iconSvg(state.theme === 'dark' ? 'sun' : 'moon', 16);
-  }
+  if (wrap) wrap.innerHTML = iconSvg(state.theme === 'dark' ? 'sun' : 'moon', 16);
 }
 
 function setTheme(nextTheme) {
   state.theme = nextTheme;
   document.documentElement.setAttribute('data-theme', nextTheme);
   try {
-    localStorage.setItem('mmm-obs-theme', nextTheme);
+    localStorage.setItem('jkt-roi-theme', nextTheme);
   } catch {
-    // ignore storage errors
+    // abaikan error storage
   }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', nextTheme === 'light' ? '#F6FAF8' : '#070D0B');
-  updateThemeButtonIcon();
+  updateThemeIcon();
 
-  if (state.landscape) state.landscape.setTheme(nextTheme);
-  if (!state.summary) return;
-
-  // Re-render visible/initialized charts with updated theme colors
-  if (state.chartsReady.summary) {
-    renderActualVsPredicted(document.getElementById('chart-actual-pred'), state.summary);
-    renderDecomposition(document.getElementById('chart-decomp'), state.summary, state.decompMode);
+  state.mapInstance?.setTheme(nextTheme);
+  if (!state.market) return;
+  if (state.chartsReady.ringkasan) {
+    renderIhprTrend(document.getElementById('chart-ihpr-trend'), state.market, state.ihprTipe);
+    renderShprDetail(document.getElementById('chart-shpr-detail'), state.market, state.shprMode);
   }
-  if (state.chartsReady.channels) {
-    renderSaturationCurves(document.getElementById('chart-curves'), state.summary, state.curveFocus);
-    renderRoiForestPlot(document.getElementById('chart-forest'), state.summary);
+  if (state.chartsReady.wilayah) {
+    render18KotaChart(document.getElementById('chart-18-kota'), state.market);
   }
-  if (state.chartsReady.simulator && state.simEval) {
-    renderSimCompare(document.getElementById('chart-sim-compare'), state.summary, state.simEval, state.simChartMode);
+  if (state.chartsReady.kalkulator && state.lastCalc) {
+    renderMonteCarloChart(document.getElementById('chart-monte-carlo'), state.lastCalc.mc);
+    renderAssetCompareChart(
+      document.getElementById('chart-asset-compare'),
+      state.lastCalc.mc.roiRiilTahunan.p50,
+      state.lastCalc.mc.roiRiilTahunan.p10,
+      state.lastCalc.mc.roiRiilTahunan.p90,
+      state.lastCalc.assets
+    );
   }
-  if (state.chartsReady.residuals) {
-    renderResidualsChart(document.getElementById('chart-residuals'), state.summary, state.residMode);
-  }
-  renderCorrelationHeatmap(
-    document.getElementById('corr-heatmap'),
-    state.summary.diagnostics.correlation_matrix
-  );
 }
 
-function mountLandscapeInto(tabId) {
-  const stage = document.getElementById('landscape-stage');
-  const hostSummary = document.getElementById('landscape-host-summary');
-  const hostSim = document.getElementById('landscape-host-sim');
-  if (!stage || !hostSummary || !hostSim) return;
-
-  const target = tabId === 'simulator' ? hostSim : hostSummary;
-  if (stage.parentElement !== target) {
-    target.appendChild(stage);
-  }
-  // Ensure resize runs after layout settles
-  requestAnimationFrame(() => {
-    state.landscape?.resize();
-  });
+function mountMapInto(tabId) {
+  const stage = document.getElementById('jakarta-map-stage');
+  const h1 = document.getElementById('map-host-ringkasan');
+  const h2 = document.getElementById('map-host-wilayah');
+  if (!stage || !h1 || !h2) return;
+  const target = tabId === 'wilayah' ? h2 : h1;
+  if (stage.parentElement !== target) target.appendChild(stage);
 }
 
 function switchTab(tabId) {
   state.activeTab = tabId;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
-    const active = btn.dataset.tab === tabId;
-    btn.setAttribute('aria-selected', String(active));
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === tabId));
   });
-  document.querySelectorAll('.tab-panel').forEach((panel) => {
-    const isTarget = panel.id === `panel-${tabId}`;
-    panel.hidden = !isTarget;
-    panel.classList.toggle('is-active', isTarget);
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    const active = p.id === `panel-${tabId}`;
+    p.hidden = !active;
+    p.classList.toggle('is-active', active);
   });
 
-  if (tabId === 'summary' || tabId === 'simulator') {
-    mountLandscapeInto(tabId);
-  }
-
-  ensureChartsForTab(tabId);
+  if (tabId === 'ringkasan' || tabId === 'wilayah') mountMapInto(tabId);
+  ensureTabCharts(tabId);
   requestAnimationFrame(() => resizeAllCharts());
 }
 
-function ensureChartsForTab(tabId) {
-  if (!state.summary || !window.Chart) return;
-
-  if (tabId === 'summary' && !state.chartsReady.summary) {
-    renderActualVsPredicted(document.getElementById('chart-actual-pred'), state.summary);
-    renderDecomposition(document.getElementById('chart-decomp'), state.summary, state.decompMode);
-    state.chartsReady.summary = true;
+function ensureTabCharts(tabId) {
+  if (!window.Chart || !state.market) return;
+  if (tabId === 'ringkasan' && !state.chartsReady.ringkasan) {
+    renderIhprTrend(document.getElementById('chart-ihpr-trend'), state.market, state.ihprTipe);
+    renderShprDetail(document.getElementById('chart-shpr-detail'), state.market, state.shprMode);
+    state.chartsReady.ringkasan = true;
   }
-
-  if (tabId === 'channels' && !state.chartsReady.channels) {
-    renderSaturationCurves(document.getElementById('chart-curves'), state.summary, state.curveFocus);
-    renderRoiForestPlot(document.getElementById('chart-forest'), state.summary);
-    state.chartsReady.channels = true;
+  if (tabId === 'wilayah' && !state.chartsReady.wilayah) {
+    render18KotaChart(document.getElementById('chart-18-kota'), state.market);
+    state.chartsReady.wilayah = true;
   }
-
-  if (tabId === 'simulator' && !state.chartsReady.simulator) {
-    renderSimCompare(document.getElementById('chart-sim-compare'), state.summary, state.simEval, state.simChartMode);
-    state.chartsReady.simulator = true;
-  }
-
-  if (tabId === 'trust' && state.accordionOpen && !state.chartsReady.residuals) {
-    renderResidualsChart(document.getElementById('chart-residuals'), state.summary, state.residMode);
-    state.chartsReady.residuals = true;
+  if (tabId === 'kalkulator' && !state.chartsReady.kalkulator) {
+    state.chartsReady.kalkulator = true;
+    recomputeCalculator();
   }
 }
 
-function updateMasterBudgetUi(totalSpend) {
-  const baseTotal = currentTotalBaseline();
-  const slider = document.getElementById('master-budget-slider');
-  const valEl = document.getElementById('master-budget-value');
-  const deltaEl = document.getElementById('master-budget-delta');
-  if (slider && document.activeElement !== slider) {
-    slider.value = String(Math.round(totalSpend));
-  }
-  if (valEl) valEl.textContent = `${fmtMoneyFull(totalSpend)} / wk`;
-  if (deltaEl) {
-    const pct = baseTotal > 0 ? ((totalSpend - baseTotal) / baseTotal) * 100 : 0;
-    deltaEl.textContent = `${pct > 0.4 ? '+' : ''}${pct.toFixed(1)}%`;
-    deltaEl.className = `delta-pill ${Math.abs(pct) < 0.5 ? 'delta-flat' : pct > 0 ? 'delta-pos' : 'delta-neg'}`;
-  }
+function selectRegion(regionId) {
+  state.selectedRegionId = regionId;
+  state.mapInstance?.setSelected(regionId);
+  const reg = state.regionMetrics.wilayah.find((w) => w.id === regionId);
+  renderRegionInspector(document.getElementById('region-inspector'), reg, (rid) => {
+    const sel = document.getElementById('inp-wilayah');
+    if (sel) sel.value = rid;
+    switchTab('kalkulator');
+    recomputeCalculator();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  renderRegionsTable(document.getElementById('regions-table-body'), state.regionMetrics.wilayah, regionId, selectRegion);
 }
 
-function refreshSimulation(rerenderSliders = false) {
-  state.simEval = evaluateMix(state.simSpend, state.summary.channels);
-  renderImpactStrip(document.getElementById('sim-impact-strip'), state.baseEval, state.simEval);
-  document.getElementById('insight-simulator').textContent = buildDynamicRecommendation(
-    state.baseEval,
-    state.simEval,
-    state.summary.channels
+function readCalculatorInputs() {
+  const pakaiKpr = document.getElementById('inp-skema').value === 'kpr';
+  return {
+    hargaBeli: Number(document.getElementById('inp-harga').value) || 0,
+    jenisProperti: document.getElementById('inp-jenis').value,
+    wilayah: document.getElementById('inp-wilayah').value,
+    luasM2: Number(document.getElementById('inp-luas').value) || 1,
+    statusPerolehan: document.getElementById('inp-status-bphtb').value,
+    rasioNjopPct: Number(document.getElementById('inp-rasio-njop').value) || 70,
+    pakaiKpr,
+    dpPct: pakaiKpr ? Number(document.getElementById('inp-dp').value) || 20 : 100,
+    bungaKprPct: Number(document.getElementById('inp-bunga').value) || 0,
+    tenorKprTahun: Number(document.getElementById('inp-tenor').value) || 15,
+    sewaBulanan: Number(document.getElementById('inp-sewa').value) || 0,
+    vacancyPct: Number(document.getElementById('inp-vacancy').value) || 0,
+    iplBulanan: Number(document.getElementById('inp-ipl').value) || 0,
+    periodeTahun: Number(document.getElementById('inp-periode').value) || 10,
+    pertumbuhanHargaPct: Number(document.getElementById('inp-growth').value) || 0,
+    inflasiPct: Number(document.getElementById('inp-inflasi').value) || 0,
+    komisiJualPct: Number(document.getElementById('inp-komisi').value) || 0,
+    sdGrowthPct: Number(document.getElementById('inp-sd').value) || 2.5,
+  };
+}
+
+function readBenchmarkRates() {
+  return {
+    depositoPct: Number(document.getElementById('bench-dep').value) || 0,
+    sbnPct: Number(document.getElementById('bench-sbn').value) || 0,
+    emasPct: Number(document.getElementById('bench-emas').value) || 0,
+    ihsgPct: Number(document.getElementById('bench-ihsg').value) || 0,
+  };
+}
+
+function applyCalculatorDefaults() {
+  const histCagr = state.market.statistik_historis.jabodebek_banten_2022_2026.cagr_total_pct;
+  const ac = state.benchmarks.acuan_suku_bunga;
+  const sp = state.benchmarks.seri_pasar;
+
+  document.getElementById('inp-harga').value = '1500000000';
+  document.getElementById('inp-jenis').value = 'rumah';
+  document.getElementById('inp-wilayah').value = state.selectedRegionId;
+  document.getElementById('inp-luas').value = '90';
+  document.getElementById('inp-status-bphtb').value = 'pertama';
+  document.getElementById('inp-rasio-njop').value = '70';
+  document.getElementById('inp-skema').value = 'kpr';
+  document.getElementById('inp-dp').value = '20';
+  document.getElementById('inp-bunga').value = String(ac.suku_bunga_kpr_bi.nilai_pct);
+  document.getElementById('inp-tenor').value = '15';
+  document.getElementById('inp-sewa').value = '0';
+  document.getElementById('inp-vacancy').value = '10';
+  document.getElementById('inp-ipl').value = '500000';
+  document.getElementById('inp-periode').value = '10';
+  document.getElementById('inp-growth').value = String(histCagr);
+  document.getElementById('inp-inflasi').value = String(ac.inflasi_acuan.nilai_pct);
+  document.getElementById('inp-komisi').value = String((state.taxCfg.komisi_agen_jual.tarif * 100).toFixed(1));
+  document.getElementById('inp-sd').value = '2.5';
+
+  document.getElementById('bench-dep').value = String(ac.deposito_lps.nilai_pct);
+  document.getElementById('bench-sbn').value = String(ac.sbn_10y.nilai_pct);
+  document.getElementById('bench-emas').value = String(sp.emas_idr.cagr_tahunan_pct ?? 0);
+  document.getElementById('bench-ihsg').value = String(sp.ihsg.cagr_tahunan_pct ?? 0);
+}
+
+function toggleKprFields() {
+  const isKpr = document.getElementById('inp-skema').value === 'kpr';
+  document.querySelectorAll('[data-kpr-only]').forEach((el) => {
+    el.style.display = isKpr ? '' : 'none';
+  });
+}
+
+function recomputeCalculator() {
+  if (!state.taxCfg || !state.market || !state.benchmarks) return;
+  toggleKprFields();
+  const inputs = readCalculatorInputs();
+  const rates = readBenchmarkRates();
+
+  const roiRes = calculatePropertyRoi(inputs, state.taxCfg);
+  const mcRes = runMonteCarloSimulation(inputs, state.taxCfg, {
+    iterations: 2000,
+    seed: 2026,
+    sdGrowthPct: inputs.sdGrowthPct,
+    sdInflationPct: 1.0,
+    sdVacancyPct: 8.0,
+  });
+  const assets = compareAlternativeAssets(inputs.periodeTahun, inputs.inflasiPct, rates, state.taxCfg);
+  const warnings = checkAssumptionWarnings(inputs, state.market, state.benchmarks);
+  state.lastCalc = { inputs, roi: roiRes, mc: mcRes, assets };
+
+  document.getElementById('calc-summary-sentence').textContent = buildSummarySentence(
+    inputs.periodeTahun,
+    mcRes,
+    assets[0]
   );
-  updateMasterBudgetUi(state.simEval.totalSpend);
 
-  if (rerenderSliders) {
-    renderChannelSliders(
-      document.getElementById('channel-sliders-container'),
-      state.summary.channels,
-      state.simSpend,
-      state.locks,
-      state.simEval
+  const warnHost = document.getElementById('calc-warnings');
+  warnHost.innerHTML = warnings
+    .map((w) => `<div class="warning-item">${iconSvg('alertTriangle', 15)}<span>${w}</span></div>`)
+    .join('');
+
+  renderCalcKpis(document.getElementById('calc-kpi-grid'), roiRes, mcRes);
+  renderCostBreakdown(document.getElementById('calc-cost-breakdown'), roiRes, inputs);
+
+  if (state.chartsReady.kalkulator && window.Chart) {
+    renderMonteCarloChart(document.getElementById('chart-monte-carlo'), mcRes);
+    renderAssetCompareChart(
+      document.getElementById('chart-asset-compare'),
+      mcRes.roiRiilTahunan.p50,
+      mcRes.roiRiilTahunan.p10,
+      mcRes.roiRiilTahunan.p90,
+      assets
     );
-  } else {
-    updateSliderReadoutsFast(state.summary.channels, state.simSpend, state.simEval);
   }
-
-  if (state.chartsReady.simulator) {
-    renderSimCompare(document.getElementById('chart-sim-compare'), state.summary, state.simEval, state.simChartMode);
-  }
-
-  state.landscape?.updateSimulatedSpend(state.simSpend);
-}
-
-function renderCurveFocusChips() {
-  const host = document.getElementById('curve-focus-chips');
-  if (!host) return;
-  const allActive = state.curveFocus === 'all';
-  host.innerHTML = [
-    `<button type="button" class="chip${allActive ? ' is-active' : ''}" data-curve-focus="all">All Channels</button>`,
-    ...state.summary.channels.map(
-      (ch) => `
-      <button type="button" class="chip${state.curveFocus === ch.id ? ' is-active' : ''}" data-curve-focus="${ch.id}">
-        <span class="chip-dot" style="background: var(${ch.color_token});"></span>
-        ${ch.label}
-      </button>`
-    ),
-  ].join('');
 }
 
 function wireEvents() {
-  // Tabs & jump buttons
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -245,192 +270,73 @@ function wireEvents() {
   });
   document.getElementById('brand-home')?.addEventListener('click', (e) => {
     e.preventDefault();
-    switchTab('summary');
+    switchTab('ringkasan');
   });
-
-  // Theme toggle
   document.getElementById('theme-toggle')?.addEventListener('click', () => {
     setTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
-  // Stage view buttons (All Channels / Top View / Reset)
-  document.querySelectorAll('[data-stage-view]').forEach((btn) => {
+  // Metrik peta choropleth
+  document.querySelectorAll('[data-map-metric]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const mode = btn.dataset.stageView;
-      document.querySelectorAll('[data-stage-view]').forEach((b) => {
-        b.classList.toggle('is-active', b === btn && mode !== 'reset');
-      });
-      if (mode === 'reset') {
-        document.querySelector('[data-stage-view="all"]')?.classList.add('is-active');
-      }
-      state.landscape?.setView(mode);
+      state.mapMetric = btn.dataset.mapMetric;
+      document.querySelectorAll('[data-map-metric]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      state.mapInstance?.setMetric(state.mapMetric);
     });
   });
 
-  // Decomposition mode toggle
-  document.querySelectorAll('[data-decomp-mode]').forEach((btn) => {
+  // Toggle tipe rumah IHPR
+  document.querySelectorAll('[data-ihpr-tipe]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.decompMode = btn.dataset.decompMode;
-      document.querySelectorAll('[data-decomp-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      document.getElementById('decomp-subtitle').textContent =
-        state.decompMode === 'waterfall'
-          ? 'How to read this: organic demand builds the base; colored steps show extra sales added by each ad channel.'
-          : 'How to read this: stacked weekly sales show how organic demand and paid ads combine over all 4 years.';
-      renderDecomposition(document.getElementById('chart-decomp'), state.summary, state.decompMode);
+      state.ihprTipe = btn.dataset.ihprTipe;
+      document.querySelectorAll('[data-ihpr-tipe]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      renderIhprTrend(document.getElementById('chart-ihpr-trend'), state.market, state.ihprTipe);
     });
   });
 
-  // PNG export buttons
+  // Toggle rincian BI SHPR
+  document.querySelectorAll('[data-shpr-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.shprMode = btn.dataset.shprMode;
+      document.querySelectorAll('[data-shpr-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      document.getElementById('shpr-detail-title').textContent =
+        state.shprMode === 'skema' ? 'Skema Pembelian Konsumen (TW II 2026)' : 'Faktor Penghambat Penjualan (TW II 2026)';
+      renderShprDetail(document.getElementById('chart-shpr-detail'), state.market, state.shprMode);
+    });
+  });
+
+  // Export PNG
   document.querySelectorAll('[data-export-png]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.exportPng;
-      exportChartPng(id, `mmm-${id}.png`);
+      exportChartPng(id, `jakarta-asset-roi-${id}.png`);
     });
   });
 
-  // Curve focus chips
-  document.getElementById('curve-focus-chips')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-curve-focus]');
-    if (!btn) return;
-    state.curveFocus = btn.dataset.curveFocus;
-    renderCurveFocusChips();
-    renderSaturationCurves(document.getElementById('chart-curves'), state.summary, state.curveFocus);
-  });
-
-  // Sortable Channel Scorecard
-  document.querySelectorAll('#channels-table .sort-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.sort;
-      if (state.sortKey === key) {
-        state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
-      } else {
-        state.sortKey = key;
-        state.sortDir = key === 'label' || key === 'status' ? 'asc' : 'desc';
-      }
-      document.querySelectorAll('#channels-table .sort-btn').forEach((b) => b.classList.toggle('is-sorted', b === btn));
-      renderChannelsTable(
-        document.getElementById('channels-table-body'),
-        state.summary.channels,
-        state.sortKey,
-        state.sortDir
-      );
-    });
-  });
-
-  // Simulator presets
-  document.getElementById('btn-preset-optimal')?.addEventListener('click', () => {
-    const target = state.lockTotal ? state.lockedTotalTarget : state.simEval.totalSpend;
-    state.simSpend = optimizeBudget(target, state.summary.channels, state.locks, state.simSpend);
-    refreshSimulation(false);
-  });
-
-  document.getElementById('btn-preset-cut')?.addEventListener('click', () => {
-    const target = currentTotalBaseline() * 0.85;
-    state.lockedTotalTarget = target;
-    state.simSpend = optimizeBudget(target, state.summary.channels, state.locks, state.simSpend);
-    refreshSimulation(false);
-  });
-
-  document.getElementById('btn-preset-growth')?.addEventListener('click', () => {
-    const target = currentTotalBaseline() * 1.25;
-    state.lockedTotalTarget = target;
-    state.simSpend = optimizeBudget(target, state.summary.channels, state.locks, state.simSpend);
-    refreshSimulation(false);
-  });
-
-  document.getElementById('btn-preset-reset')?.addEventListener('click', () => {
-    state.locks = {};
-    state.simSpend = Object.fromEntries(state.summary.channels.map((c) => [c.id, c.avg_weekly_spend]));
-    state.lockedTotalTarget = currentTotalBaseline();
-    refreshSimulation(true);
-  });
-
-  document.getElementById('toggle-lock-total')?.addEventListener('change', (e) => {
-    state.lockTotal = e.target.checked;
-    if (state.lockTotal) {
-      state.lockedTotalTarget = state.simEval.totalSpend;
+  // Export CSV kalkulator
+  document.getElementById('btn-export-calc-csv')?.addEventListener('click', () => {
+    if (state.lastCalc) {
+      exportCalcCsv(state.lastCalc.inputs, state.lastCalc.roi, state.lastCalc.mc, state.lastCalc.assets);
     }
   });
 
-  document.getElementById('btn-export-csv')?.addEventListener('click', () => {
-    exportPlanCsv(state.summary, state.simEval);
+  // Input kalkulator & benchmark
+  document.getElementById('panel-kalkulator')?.addEventListener('input', recomputeCalculator);
+  document.getElementById('panel-kalkulator')?.addEventListener('change', recomputeCalculator);
+  document.getElementById('btn-calc-reset')?.addEventListener('click', () => {
+    applyCalculatorDefaults();
+    recomputeCalculator();
   });
 
-  // Master budget slider
-  document.getElementById('master-budget-slider')?.addEventListener('input', (e) => {
-    const target = Number(e.target.value);
-    state.lockedTotalTarget = target;
-    state.simSpend = scaleMixToBudget(target, state.simSpend, state.summary.channels, state.locks);
-    refreshSimulation(false);
-  });
-
-  // Delegated channel slider & lock events
-  const slidersHost = document.getElementById('channel-sliders-container');
-  slidersHost?.addEventListener('input', (e) => {
-    const input = e.target.closest('[data-channel-slider]');
-    if (!input) return;
-    const chId = input.dataset.channelSlider;
-    const val = Number(input.value);
-    if (state.lockTotal) {
-      state.simSpend = rebalanceLockedTotal(
-        chId,
-        val,
-        state.simSpend,
-        state.summary.channels,
-        state.locks,
-        state.lockedTotalTarget
-      );
-    } else {
-      state.simSpend = { ...state.simSpend, [chId]: val };
-      state.lockedTotalTarget = state.summary.channels.reduce((s, c) => s + state.simSpend[c.id], 0);
-    }
-    refreshSimulation(false);
-  });
-
-  slidersHost?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-lock-btn]');
-    if (!btn) return;
-    const chId = btn.dataset.lockBtn;
-    state.locks[chId] = !state.locks[chId];
-    refreshSimulation(true);
-  });
-
-  // Sim compare metric toggle
-  document.querySelectorAll('[data-sim-chart-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.simChartMode = btn.dataset.simChartMode;
-      document.querySelectorAll('[data-sim-chart-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      renderSimCompare(document.getElementById('chart-sim-compare'), state.summary, state.simEval, state.simChartMode);
-    });
-  });
-
-  // Tab 04 Technical Accordion
+  // Accordion Tab 04
   document.getElementById('tech-accordion-btn')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;
-    state.accordionOpen = !state.accordionOpen;
-    btn.setAttribute('aria-expanded', String(state.accordionOpen));
-    document.getElementById('tech-accordion-panel')?.classList.toggle('is-open', state.accordionOpen);
-    if (state.accordionOpen && !state.chartsReady.residuals) {
-      requestAnimationFrame(() => {
-        renderResidualsChart(document.getElementById('chart-residuals'), state.summary, state.residMode);
-        state.chartsReady.residuals = true;
-      });
-    }
+    const expanded = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!expanded));
+    document.getElementById('tech-accordion-panel')?.classList.toggle('is-open', !expanded);
   });
 
-  document.querySelectorAll('[data-resid-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.residMode = btn.dataset.residMode;
-      document.querySelectorAll('[data-resid-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      renderResidualsChart(document.getElementById('chart-residuals'), state.summary, state.residMode);
-    });
-  });
-
-  // Keyboard / window resize safety
-  window.addEventListener('resize', () => {
-    resizeAllCharts();
-    state.landscape?.resize();
-  });
+  window.addEventListener('resize', () => resizeAllCharts());
 }
 
 function waitForChartJs(timeoutMs = 5000) {
@@ -448,96 +354,67 @@ function waitForChartJs(timeoutMs = 5000) {
 
 async function boot() {
   hydrateIcons();
-  updateThemeButtonIcon();
-
+  updateThemeIcon();
   const statusEl = document.getElementById('boot-status');
+
   try {
-    const res = await fetch('data/mmm_summary.json');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const summary = await res.json();
-    state.summary = summary;
-
-    // Initialize simulation state
-    state.simSpend = Object.fromEntries(summary.channels.map((c) => [c.id, c.avg_weekly_spend]));
-    state.lockedTotalTarget = currentTotalBaseline();
-    state.baseEval = evaluateMix(state.simSpend, summary.channels);
-    state.simEval = state.baseEval;
-
-    // Configure master budget slider range (-30% to +50%)
-    const masterSlider = document.getElementById('master-budget-slider');
-    if (masterSlider) {
-      masterSlider.min = String(Math.floor(state.lockedTotalTarget * 0.7));
-      masterSlider.max = String(Math.ceil(state.lockedTotalTarget * 1.5));
-      masterSlider.step = '250';
-      masterSlider.value = String(Math.round(state.lockedTotalTarget));
+    const [marketRes, benchRes, regRes, geoRes, taxRes] = await Promise.all([
+      fetch('data/market_summary.json'),
+      fetch('data/benchmarks.json'),
+      fetch('data/region_metrics.json'),
+      fetch('data/regions_jakarta.geojson'),
+      fetch('config/tax.json'),
+    ]);
+    if (!marketRes.ok || !benchRes.ok || !regRes.ok || !geoRes.ok || !taxRes.ok) {
+      throw new Error('Salah satu file data JSON/GeoJSON gagal dimuat.');
     }
 
-    // Populate plain-English headers & banners
-    document.getElementById('hero-dataset-pill').textContent =
-      `${summary.meta.date_range.weeks} Weeks · ${summary.channels.length} Paid Channels · ${summary.meta.date_range.start.slice(0, 4)}–${summary.meta.date_range.end.slice(0, 4)}`;
-    document.getElementById('insight-summary').textContent = summary.insights.summary_banner;
-    document.getElementById('insight-channels').textContent = summary.insights.channel_banner;
-    document.getElementById('insight-simulator').textContent = buildDynamicRecommendation(
-      state.baseEval,
-      state.simEval,
-      summary.channels
-    );
+    state.market = await marketRes.json();
+    state.benchmarks = await benchRes.json();
+    state.regionMetrics = await regRes.json();
+    state.geojson = await geoRes.json();
+    state.taxCfg = await taxRes.json();
+
+    const ex = state.market.ringkasan_eksekutif;
+    const hist = state.market.statistik_historis.jabodebek_banten_2022_2026;
+    document.getElementById('ringkasan-insight').textContent =
+      `Harga rumah baru (pasar primer) di Jabodebek-Banten pada Triwulan II 2026 tumbuh terbatas ${fmtPct(ex.ihpr_jabodebek_yoy_pct, 2, true)} yoy (indeks ${ex.ihpr_jabodebek_tw2_2026.toFixed(2).replace('.', ',')}, CAGR 2022–2026: ${fmtPct(hist.cagr_total_pct, 2, true)}/thn, peringkat #${ex.peringkat_jabodebek_18kota} dari 18 kota). Rata-rata bunga KPR perbankan tercatat ${fmtPct(ex.suku_bunga_kpr_bi_pct, 2)} dengan ${fmtPct(ex.pangsa_kpr_pct, 2)} pembelian konsumen menggunakan KPR.`;
+
+    document.getElementById('tax-updated-note').textContent =
+      `Tarif pajak mengacu docs/config/tax.json (diperbarui ${state.taxCfg.tanggal_pembaruan}). Verifikasi dengan aturan terbaru Bapenda DKI, DJP, & PPAT sebelum transaksi.`;
     document.getElementById('footer-meta').textContent =
-      `Seed ${summary.meta.random_seed} · ${summary.meta.bootstrap_resamples}× bootstrap · generated ${summary.meta.generated_at}`;
+      `Akses data: ${state.market.metadata.tanggal_pengambilan} · pajak: ${state.taxCfg.tanggal_pembaruan}`;
 
-    // Render DOM content
-    renderSummaryKpis(document.getElementById('summary-kpi-grid'), summary);
-    renderCurveFocusChips();
-    renderChannelsTable(
-      document.getElementById('channels-table-body'),
-      summary.channels,
-      state.sortKey,
-      state.sortDir
-    );
-    renderImpactStrip(document.getElementById('sim-impact-strip'), state.baseEval, state.simEval);
-    renderChannelSliders(
-      document.getElementById('channel-sliders-container'),
-      summary.channels,
-      state.simSpend,
-      state.locks,
-      state.simEval
-    );
-    updateMasterBudgetUi(state.simEval.totalSpend);
-    renderTrustSection(summary);
+    renderSummaryKpis(document.getElementById('summary-kpi-grid'), state.market, state.benchmarks);
+    renderTrustTables(state.market, state.benchmarks, state.regionMetrics, state.geojson, state.taxCfg);
+    applyCalculatorDefaults();
 
-    // Reveal Tab 01 immediately
-    if (statusEl) statusEl.remove();
-    document.getElementById('panel-summary').hidden = false;
-    wireEvents();
-
-    // Render Chart.js visualizations
-    await waitForChartJs();
-    ensureChartsForTab('summary');
-
-    // Lazy boot 3D Ad Budget Landscape (or automatic 2D Isometric SVG fallback)
-    const hoverCard = document.getElementById('landscape-hover-card');
-    state.landscape = await createAdBudgetLandscape({
-      viewport: document.getElementById('landscape-viewport'),
-      badgeEl: document.getElementById('landscape-mode-badge'),
-      channels: summary.channels,
-      initialSpend: state.simSpend,
-      theme: state.theme,
-      onHoverChange(channelId, spend) {
-        if (!channelId) {
-          renderHoverCard(hoverCard, null, 0);
-          return;
-        }
-        const ch = summary.channels.find((c) => c.id === channelId);
-        if (ch) {
-          const liveM = marginalRoi(spend, ch.params);
-          renderHoverCard(hoverCard, { ...ch, _liveMroi: liveM }, spend);
-        }
+    // Peta choropleth 6 wilayah DKI Jakarta
+    const hoverCard = document.getElementById('map-hover-card');
+    state.mapInstance = createJakartaMap({
+      viewport: document.getElementById('jakarta-map-viewport'),
+      geojson: state.geojson,
+      regionMetrics: state.regionMetrics,
+      selectedId: state.selectedRegionId,
+      metricKey: state.mapMetric,
+      onSelect: (rid) => {
+        selectRegion(rid);
+        if (state.activeTab === 'ringkasan') switchTab('wilayah');
       },
+      onHover: (reg, _m, label) => renderMapHoverCard(hoverCard, reg, label),
     });
+
+    selectRegion(state.selectedRegionId);
+    if (statusEl) statusEl.remove();
+    document.getElementById('panel-ringkasan').hidden = false;
+
+    wireEvents();
+    await waitForChartJs();
+    ensureTabCharts('ringkasan');
   } catch (err) {
-    console.error('Failed to boot Marketing ROI Observatory:', err);
+    console.error('Gagal memuat Jakarta Asset ROI:', err);
     if (statusEl) {
-      statusEl.innerHTML = `Could not load model data (<code>data/mmm_summary.json</code>). Please serve <code>docs/</code> over HTTP or run <code>python model/run_mmm_pipeline.py</code>.`;
+      statusEl.innerHTML = 'Gagal memuat data dashboard. Pastikan <code>docs/</code> dilayani melalui HTTP dan jalankan <code>Rscript data-pipeline/run_all.R</code>.';
     }
   }
 }

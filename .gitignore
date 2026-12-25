@@ -1,14 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-
 # R
 .Rhistory
 .RData
 .Rproj.user/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Raw large GeoJSON cache (filtered output lives in docs/data/regions_jakarta.geojson)
+data-pipeline/raw/geojson/*.geojson
 
 # Node
 node_modules/
@@ -19,7 +21,3 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
-
-# Temporary files
-data/raw/*.RData
-data/raw/*.tmp

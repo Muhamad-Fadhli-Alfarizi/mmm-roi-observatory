@@ -1,0 +1,561 @@
+{
+  "metadata": {
+    "sumber": "Gabungan Yahoo Finance (^JKSE, GC=F, IDR=X), LPS, dan publikasi resmi Bank Indonesia",
+    "url": "https://www.lps.go.id/",
+    "lisensi": "Data publik resmi & pasar terbuka",
+    "tanggal_pengambilan": "2026-12-25",
+    "periode": "Suku bunga: Snapshot Des 2026 / TW II 2026; Seri pasar: 5 tahun bulanan terakhir",
+    "cakupan_wilayah": "Nasional Indonesia",
+    "keterbatasan": "Feed API otomatis untuk SBN 10Y dan Inflasi BPS tidak tersedia stabil tanpa autentikasi; nilai acuan dicantumkan transparan dan dapat diubah pengguna di Kalkulator ROI."
+  },
+  "acuan_suku_bunga": {
+    "deposito_lps": {
+      "nama": "Tingkat Bunga Penjaminan Deposito Bank Umum (IDR)",
+      "nilai_pct": 4.25,
+      "pajak_bunga_pct": 20,
+      "dasar_pajak": "PPh Final 20% atas bunga deposito (PP No. 131 Tahun 2000)",
+      "nilai_bersih_pct": 3.4,
+      "status": "snapshot_resmi",
+      "metadata": {
+        "sumber": "Lembaga Penjamin Simpanan (LPS)",
+        "url": "https://www.lps.go.id/",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "Berlaku 1 Desember 2026 – 31 Januari 2027",
+        "cakupan_wilayah": "Nasional (Bank Umum Rupiah)",
+        "keterbatasan": "TBP LPS adalah batas atas bunga penjaminan; bunga aktual bank tertentu bisa lebih rendah atau lebih tinggi (tidak dijamin jika di atas TBP)."
+      }
+    },
+    "bi_rate": {
+      "nama": "BI-Rate (Suku Bunga Acuan)",
+      "nilai_pct": 6.25,
+      "status": "snapshot_resmi",
+      "metadata": {
+        "sumber": "Bank Indonesia — Keputusan RDG Desember 2026",
+        "url": "https://www.bi.go.id/id/statistik/indikator/bi-rate.aspx",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "Desember 2026",
+        "cakupan_wilayah": "Nasional",
+        "keterbatasan": "Suku bunga kebijakan acuan, bukan suku bunga kredit ritel."
+      }
+    },
+    "suku_bunga_kpr_bi": {
+      "nama": "Rata-rata Suku Bunga KPR Perbankan (BI SHPR)",
+      "nilai_pct": 7.44,
+      "status": "terverifikasi_pdf_bi",
+      "metadata": {
+        "sumber": "Bank Indonesia — Laporan SHPR TW II 2026, Grafik 9 (Laporan Bank Umum Terintegrasi)",
+        "url": "https://www.bi.go.id/id/publikasi/laporan/Pages/Survei-Harga-Properti-Residensial-di-Pasar-Primer-Triwulan-II-2026.aspx",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "Triwulan II 2026",
+        "cakupan_wilayah": "Nasional (Bank Umum)",
+        "keterbatasan": "Rata-rata suku bunga KPR industri; bunga fixed promo awal bank bisa lebih rendah dan bunga floating setelah promo umumnya lebih tinggi."
+      }
+    },
+    "sbn_10y": {
+      "nama": "Yield SBN 10 Tahun (Acuan Pasar — Dapat Diedit)",
+      "nilai_pct": 6.75,
+      "pajak_kupon_pct": 10,
+      "dasar_pajak": "PPh Final 10% atas bunga/kupon obligasi (PP No. 91 Tahun 2021)",
+      "nilai_bersih_pct": 6.08,
+      "status": "asumsi_acuan_dapat_diedit",
+      "metadata": {
+        "sumber": "Acuan publikasi pasar obligasi pemerintah 2026 (kisaran ~6,7%–6,8%, tanpa feed API otomatis)",
+        "url": "https://www.djppr.kemenkeu.go.id/",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "Acuan 2026 (bukan kutipan real-time harian)",
+        "cakupan_wilayah": "Nasional (SBN IDR 10 Tahun)",
+        "keterbatasan": "Tidak memiliki endpoint API terbuka stabil; pengguna dapat mengubah angka yield SBN langsung di Kalkulator ROI."
+      }
+    },
+    "inflasi_acuan": {
+      "nama": "Inflasi Acuan Tahunan (Titik Tengah Sasaran BI 2026)",
+      "nilai_pct": 2.5,
+      "rentang_sasaran_pct": [1.5, 3.5],
+      "status": "asumsi_acuan_dapat_diedit",
+      "metadata": {
+        "sumber": "Bank Indonesia — Sasaran Inflasi Nasional 2026 (2,5% ± 1%)",
+        "url": "https://www.bi.go.id/id/fungsi-utama/moneter/inflasi/default.aspx",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "Sasaran 2026 (bukan indeks IHK bulanan aktual)",
+        "cakupan_wilayah": "Nasional",
+        "keterbatasan": "Endpoint API otomatis World Bank/FRED timeout dari jaringan lokal saat pembuatan pipeline. Menggunakan titik tengah sasaran resmi BI 2,5% dan dapat diubah pengguna."
+      }
+    }
+  },
+  "seri_pasar": {
+    "ihsg": {
+      "nama": "IHSG (Saham Indonesia)",
+      "simbol": "^JKSE",
+      "status": "tersedia_otomatis",
+      "jenis": "historis_5_tahun",
+      "cagr_tahunan_pct": -4.79,
+      "volatilitas_tahunan_pct": 18.18,
+      "nilai_awal": 6631.15,
+      "nilai_akhir": 5189.21,
+      "seri_bulanan": [
+        {
+          "ym": "2021-12",
+          "nilai": 6631.15
+        },
+        {
+          "ym": "2022-01",
+          "nilai": 6888.17
+        },
+        {
+          "ym": "2022-02",
+          "nilai": 7071.44
+        },
+        {
+          "ym": "2022-03",
+          "nilai": 7228.91
+        },
+        {
+          "ym": "2022-04",
+          "nilai": 7148.97
+        },
+        {
+          "ym": "2022-05",
+          "nilai": 6911.58
+        },
+        {
+          "ym": "2022-06",
+          "nilai": 6951.12
+        },
+        {
+          "ym": "2022-07",
+          "nilai": 7178.59
+        },
+        {
+          "ym": "2022-08",
+          "nilai": 7040.8
+        },
+        {
+          "ym": "2022-09",
+          "nilai": 7098.89
+        },
+        {
+          "ym": "2022-10",
+          "nilai": 7081.31
+        },
+        {
+          "ym": "2022-11",
+          "nilai": 6850.62
+        },
+        {
+          "ym": "2022-12",
+          "nilai": 6839.34
+        },
+        {
+          "ym": "2023-01",
+          "nilai": 6843.24
+        },
+        {
+          "ym": "2023-02",
+          "nilai": 6805.28
+        },
+        {
+          "ym": "2023-03",
+          "nilai": 6915.72
+        },
+        {
+          "ym": "2023-04",
+          "nilai": 6633.26
+        },
+        {
+          "ym": "2023-05",
+          "nilai": 6661.88
+        },
+        {
+          "ym": "2023-06",
+          "nilai": 6931.36
+        },
+        {
+          "ym": "2023-07",
+          "nilai": 6953.26
+        },
+        {
+          "ym": "2023-08",
+          "nilai": 6939.89
+        },
+        {
+          "ym": "2023-09",
+          "nilai": 6752.21
+        },
+        {
+          "ym": "2023-10",
+          "nilai": 7080.74
+        },
+        {
+          "ym": "2023-11",
+          "nilai": 7272.8
+        },
+        {
+          "ym": "2023-12",
+          "nilai": 7207.94
+        },
+        {
+          "ym": "2024-01",
+          "nilai": 7316.11
+        },
+        {
+          "ym": "2024-02",
+          "nilai": 7288.81
+        },
+        {
+          "ym": "2024-03",
+          "nilai": 7234.2
+        },
+        {
+          "ym": "2024-04",
+          "nilai": 6970.74
+        },
+        {
+          "ym": "2024-05",
+          "nilai": 7063.58
+        },
+        {
+          "ym": "2024-06",
+          "nilai": 7255.76
+        },
+        {
+          "ym": "2024-07",
+          "nilai": 7670.73
+        },
+        {
+          "ym": "2024-08",
+          "nilai": 7527.93
+        },
+        {
+          "ym": "2024-09",
+          "nilai": 7574.02
+        },
+        {
+          "ym": "2024-10",
+          "nilai": 7114.27
+        },
+        {
+          "ym": "2024-11",
+          "nilai": 7079.9
+        },
+        {
+          "ym": "2024-12",
+          "nilai": 7109.2
+        },
+        {
+          "ym": "2025-01",
+          "nilai": 6270.6
+        },
+        {
+          "ym": "2025-02",
+          "nilai": 6510.62
+        },
+        {
+          "ym": "2025-03",
+          "nilai": 6766.79
+        },
+        {
+          "ym": "2025-04",
+          "nilai": 7175.82
+        },
+        {
+          "ym": "2025-05",
+          "nilai": 6927.68
+        },
+        {
+          "ym": "2025-06",
+          "nilai": 7484.34
+        },
+        {
+          "ym": "2025-07",
+          "nilai": 7830.49
+        },
+        {
+          "ym": "2025-08",
+          "nilai": 8061.06
+        },
+        {
+          "ym": "2025-09",
+          "nilai": 8163.88
+        },
+        {
+          "ym": "2025-10",
+          "nilai": 8508.71
+        },
+        {
+          "ym": "2025-11",
+          "nilai": 8646.94
+        },
+        {
+          "ym": "2025-12",
+          "nilai": 8329.61
+        },
+        {
+          "ym": "2026-01",
+          "nilai": 8235.49
+        },
+        {
+          "ym": "2026-02",
+          "nilai": 7048.22
+        },
+        {
+          "ym": "2026-03",
+          "nilai": 6956.8
+        },
+        {
+          "ym": "2026-04",
+          "nilai": 6127.38
+        },
+        {
+          "ym": "2026-05",
+          "nilai": 5643.19
+        },
+        {
+          "ym": "2026-06",
+          "nilai": 6236.13
+        },
+        {
+          "ym": "2026-07",
+          "nilai": 6525.48
+        },
+        {
+          "ym": "2026-08",
+          "nilai": 6071.14
+        },
+        {
+          "ym": "2026-09",
+          "nilai": 5057.05
+        },
+        {
+          "ym": "2026-10",
+          "nilai": 5394.3
+        },
+        {
+          "ym": "2026-11",
+          "nilai": 5189.21
+        },
+        {
+          "ym": "2026-12",
+          "nilai": 5189.21
+        }
+      ],
+      "metadata": {
+        "sumber": "Yahoo Finance — Indeks Harga Saham Gabungan (^JKSE)",
+        "url": "https://finance.yahoo.com/quote/%5EJKSE/",
+        "lisensi": "Data pasar publik (informasi, bukan nasihat investasi)",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "2021-12 – 2026-12 (61 bulan)",
+        "cakupan_wilayah": "Nasional (BEI)",
+        "keterbatasan": "CAGR harga indeks tidak memasukkan dividen (bukan total return index). Kinerja masa lalu tidak menjamin hasil masa depan."
+      }
+    },
+    "emas_idr": {
+      "nama": "Emas Spot (Proksi IDR/gram)",
+      "simbol": "GC=F × IDR=X / 31,1035",
+      "status": "tersedia_otomatis",
+      "jenis": "historis_5_tahun",
+      "cagr_tahunan_pct": 21.49,
+      "volatilitas_tahunan_pct": 17.81,
+      "nilai_awal": 829970.6,
+      "nilai_akhir": 2160223.02,
+      "seri_bulanan": [
+        {
+          "ym": "2022-01",
+          "nilai": 829971
+        },
+        {
+          "ym": "2022-02",
+          "nilai": 875948
+        },
+        {
+          "ym": "2022-03",
+          "nilai": 909072
+        },
+        {
+          "ym": "2022-04",
+          "nilai": 893568
+        },
+        {
+          "ym": "2022-06",
+          "nilai": 858685
+        },
+        {
+          "ym": "2022-07",
+          "nilai": 841676
+        },
+        {
+          "ym": "2022-08",
+          "nilai": 842203
+        },
+        {
+          "ym": "2022-09",
+          "nilai": 835864
+        },
+        {
+          "ym": "2022-11",
+          "nilai": 882810
+        },
+        {
+          "ym": "2022-12",
+          "nilai": 910191
+        },
+        {
+          "ym": "2023-02",
+          "nilai": 898111
+        },
+        {
+          "ym": "2023-03",
+          "nilai": 928435
+        },
+        {
+          "ym": "2023-04",
+          "nilai": 962739
+        },
+        {
+          "ym": "2023-05",
+          "nilai": 951154
+        },
+        {
+          "ym": "2023-06",
+          "nilai": 935934
+        },
+        {
+          "ym": "2023-07",
+          "nilai": 963980
+        },
+        {
+          "ym": "2023-08",
+          "nilai": 978871
+        },
+        {
+          "ym": "2023-09",
+          "nilai": 950525
+        },
+        {
+          "ym": "2023-11",
+          "nilai": 1009566
+        },
+        {
+          "ym": "2023-12",
+          "nilai": 1024667
+        },
+        {
+          "ym": "2024-01",
+          "nilai": 1039562
+        },
+        {
+          "ym": "2024-02",
+          "nilai": 1037950
+        },
+        {
+          "ym": "2024-03",
+          "nilai": 1158195
+        },
+        {
+          "ym": "2024-04",
+          "nilai": 1201520
+        },
+        {
+          "ym": "2024-05",
+          "nilai": 1220529
+        },
+        {
+          "ym": "2024-06",
+          "nilai": 1228228
+        },
+        {
+          "ym": "2024-07",
+          "nilai": 1210883
+        },
+        {
+          "ym": "2024-08",
+          "nilai": 1228553
+        },
+        {
+          "ym": "2024-11",
+          "nilai": 1352185
+        },
+        {
+          "ym": "2025-01",
+          "nilai": 1471605
+        },
+        {
+          "ym": "2025-02",
+          "nilai": 1516011
+        },
+        {
+          "ym": "2025-03",
+          "nilai": 1677881
+        },
+        {
+          "ym": "2025-04",
+          "nilai": 1745769
+        },
+        {
+          "ym": "2025-05",
+          "nilai": 1716064
+        },
+        {
+          "ym": "2025-07",
+          "nilai": 1737366
+        },
+        {
+          "ym": "2025-08",
+          "nilai": 1879716
+        },
+        {
+          "ym": "2025-09",
+          "nilai": 2011099
+        },
+        {
+          "ym": "2025-11",
+          "nilai": 2275638
+        },
+        {
+          "ym": "2025-12",
+          "nilai": 2332069
+        },
+        {
+          "ym": "2026-01",
+          "nilai": 2556637
+        },
+        {
+          "ym": "2026-04",
+          "nilai": 2651824
+        },
+        {
+          "ym": "2026-05",
+          "nilai": 2646956
+        },
+        {
+          "ym": "2026-06",
+          "nilai": 2342341
+        },
+        {
+          "ym": "2026-07",
+          "nilai": 2343633
+        },
+        {
+          "ym": "2026-08",
+          "nilai": 2555524
+        },
+        {
+          "ym": "2026-09",
+          "nilai": 2437370
+        },
+        {
+          "ym": "2026-12",
+          "nilai": 2160223
+        }
+      ],
+      "metadata": {
+        "sumber": "Yahoo Finance — COMEX Gold Futures (GC=F) × Kurs USD/IDR (IDR=X)",
+        "url": "https://finance.yahoo.com/quote/GC%3DF/",
+        "lisensi": "Data pasar publik (informasi)",
+        "tanggal_pengambilan": "2026-12-25",
+        "periode": "2022-01 – 2026-12 (47 bulan)",
+        "cakupan_wilayah": "Global dikonversi ke Rupiah",
+        "keterbatasan": "Proksi harga emas spot global dalam IDR/gram; BELUM memperhitungkan spread beli–jual emas fisik ritel (mis. Antam) maupun biaya cetak/simpan."
+      }
+    }
+  }
+}

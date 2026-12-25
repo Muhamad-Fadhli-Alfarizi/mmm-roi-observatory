@@ -1,98 +1,70 @@
-# Marketing ROI Observatory (`mmm-roi-observatory`)
+# Jakarta Asset ROI
 
-**Interactive Marketing Mix Modeling (MMM) & Budget Allocation Simulator**
+**Observatorium & Kalkulator ROI Properti Residensial DKI Jakarta (Data Terbuka)**
 
-> Portfolio Slot `#03` — Built by **Muhamad Fadhli Alfarizi** (Statistics, Universitas Padjadjaran).
-> Live target: `https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/`
-
----
-
-## Executive Overview
-
-Standard marketing dashboards report naive ROAS (`Revenue / Spend`), which ignores organic demand, advertising carryover, diminishing returns, and statistical uncertainty. **Marketing ROI Observatory** pairs an offline, reproducible econometric pipeline (`Python` + `NumPy` + `SciPy`) with a calm, executive-friendly interactive web app (`Three.js` 3D Ad Budget Landscape + automatic 2D Isometric SVG fallback + `Chart.js` + real-time client-side budget optimizer).
-
-- **Tab `01 Summary`** — Plain-English takeaway banner, 4 executive KPIs with `(i)` tooltips, interactive 3D Ad Budget Landscape (`Gold dot` = current budget, `Green ring` = smarter split), *Actual vs. Predicted Weekly Sales* (182w Train / 26w Test divider), and *Where Sales Come From* (Waterfall / Stacked Area toggle + PNG export).
-- **Tab `02 Channel Performance`** — *Spend Sweet Spot Curves* (focus channel filter + diminishing returns), *Return per $1 Spent* forest plot with 95% bootstrap confidence intervals & `$1.00` break-even line, and a sortable Channel Scorecard.
-- **Tab `03 Budget Simulator`** — Real-time `< 5 ms` budget allocator with *Find Best Budget Split*, *Efficiency Cut (-15%)*, *Growth Push (+25%)*, *Keep Total Budget Same* toggle, individual channel locks, tactile sliders synced live at 60fps with the 3D/2D hills, side-by-side comparison bars, and CSV plan export.
-- **Tab `04 Model Trust`** — Business-friendly holdout accuracy summary, plain-English explanations of carryover & saturation, honest observational caveats, and a **collapsible technical accordion** containing out-of-sample metrics vs. an organic-only baseline, truthful p-value diagnostic badges (`Shapiro–Wilk`, `Breusch–Pagan`, `Durbin–Watson`, `Ljung–Box`), fitted parameters & VIF, correlation heatmap, residual plots, and exact formulas.
+> Portofolio Slot `#03` — Muhamad Fadhli Alfarizi (Statistika, Universitas Padjadjaran).  
+> Repo URL tetap memakai slug lama sesuai instruksi: `https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory`  
+> Live GitHub Pages: `https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/`
 
 ---
 
-## Latest Pipeline Results (`data/raw/dt_simulated_weekly.csv`)
+## Ringkasan Proyek
 
-Meta Robyn's public simulated weekly benchmark (`208 weeks`, `2015-11-23` to `2019-11-11`):
+**Jakarta Asset ROI** (dikoreksi dari *"Jakarta Assets ROI"* karena dalam bahasa Inggris, *noun adjunct* sebelum *ROI* lazim berbentuk tunggal: **Asset**) adalah observatorium web statis berbahasa Indonesia untuk membantu investor individu mengevaluasi properti residensial di **6 wilayah administrasi Provinsi DKI Jakarta** secara jujur, transparan, dan bebas data tiruan.
 
-| Metric | Value | Notes |
-| :--- | :---: | :--- |
-| **Chronological Split** | **182w Train / 26w Test** | Inner chronological tuning (`156w / 26w`); Test untouched until final eval |
-| **Train / Test R²** | **0.8945 / 0.9726** | Full MMM (`λ_media = 1.5`) vs. Organic-only Test R² `0.9868` |
-| **Train / Test MAPE** | **7.26% / 8.17%** | Organic-only Test MAPE `4.75%` (reported transparently in Tab `04`) |
-| **Attributed Media Share** | **18.2%** | Remaining `81.8%` explained by organic baseline & controls |
-| **Blended ROI (95% CI)** | **`$4.75` (`$2.47 – $5.95`)** | 500× moving-block residual bootstrap (`block = 4 weeks`, `seed = 42`) |
-| **Same-Budget Upside** | **`+19.19%` (`+$90.3K/wk`)** | Steady-state apples-to-apples comparison within `[0.5×, 1.8×]` bounds |
-
-### Truthful Residual Diagnostics (Training Residuals)
-- **Shapiro–Wilk (Normality):** `W` reported with exact `p = 0.0000` → **`Caution`** (skewness/holiday spikes).
-- **Breusch–Pagan (Constant Variance):** `p = 0.0395` → **`Caution`** (wider error variance in peak weeks).
-- **Durbin–Watson (Lag-1 Autocorrelation):** `DW = 1.970` → **`Pass`**.
-- **Ljung–Box (10-Week Autocorrelation):** `p = 0.2876` → **`Pass`**.
+- **`01 Ringkasan`** — Kondisi pasar primer resmi Bank Indonesia (SHPR TW II 2026), 4 KPI bersumber + tanggal akses, peta choropleth 6 wilayah DKI Jakarta, grafik tren IHPR (`Jabodebek-Banten` vs Nasional per tipe rumah), serta skema pembelian & hambatan penjualan.
+- **`02 Kinerja Wilayah`** — Peta choropleth interaktif 6 wilayah (5 kota administrasi daratan + Kepulauan Seribu dalam inset utara), inspector detail, tabel perbandingan wilayah jujur (*"Data belum tersedia"* bila CSV pengguna kosong), dan konteks spasial 18 kota SHPR BI.
+- **`03 Kalkulator ROI`** — Input lengkap (harga, jenis, wilayah, luas, status BPHTB, rasio NJOP, skema Tunai/KPR, sewa opsional, vacancy, IPL, periode, pertumbuhan harga, inflasi, komisi jual, volatilitas), konfigurasi pajak dari `docs/config/tax.json`, **peringatan asumsi ekstrem**, output ROI Total, IRR, ROI Riil, Gross/Net Yield, Cash-on-Cash, titik impas, **simulasi Monte Carlo 2.000 iterasi (P10/P50/P90)**, dan perbandingan vs Deposito, SBN, Emas, & IHSG (semua tingkat pembanding dapat diedit).
+- **`04 Kepercayaan Data & Model`** — Tabel sumber lengkap, peringkat keandalan (`Tinggi/Sedang/Rendah`) per wilayah/metrik, disclaimer tegas (**bukan nasihat keuangan**), serta accordion teknis berisi `config/tax.json`, rumus keuangan, dan panduan pengisian template CSV.
 
 ---
 
-## Repository Structure
+## Sumber Data Nyata & Keterbatasan
 
-```text
-mmm-roi-observatory/
-├── data/raw/
-│   └── dt_simulated_weekly.csv      # Meta Robyn public simulated weekly dataset (208 rows)
-├── model/
-│   ├── run_mmm_pipeline.py          # Adstock + Hill + Non-Negative Ridge + 500x Bootstrap
-│   └── validate_output.py           # Schema, math, CI ordering, FD mROI & honesty assertions
-├── docs/                            # Zero-build static GitHub Pages root
-│   ├── index.html
-│   ├── og-image.svg
-│   ├── css/
-│   │   ├── tokens.css               # Layout tokens in :root + Dark/Light color themes
-│   │   ├── base.css
-│   │   └── components.css
-│   ├── js/
-│   │   ├── app.js
-│   │   ├── charts.js
-│   │   ├── icons.js
-│   │   ├── optimizer.js             # Pure ES module (shared by browser & Node unit tests)
-│   │   ├── topography-2d-fallback.js
-│   │   ├── topography-3d.js
-│   │   └── ui.js
-│   └── data/
-│       └── mmm_summary.json         # Verified exported model artifact
-├── tests/
-│   └── test_optimizer.mjs           # Node built-in unit tests (`node --test`)
-├── .gitignore
-├── LICENSE
-└── README.md
-```
+| Sumber Data | Cakupan | Periode | Tanggal Akses | Keterbatasan |
+| :--- | :--- | :--- | :--- | :--- |
+| **Bank Indonesia — SHPR TW II 2026 (PDF resmi 6 hal.)** | Nasional (18 kota) & agregat `Jabodebek-Banten` | `2021-Q1 – 2026-Q2` (Nas) / `2022-Q1 – 2026-Q2` (Jab) | `2026-12-25` | Hanya harga **pasar primer** (developer); Jakarta digabung dalam Jabodebek-Banten (bukan per kota/kecamatan). |
+| **geoBoundaries IDN ADM2** (`CC BY 3.0 IGO`) | 6 wilayah administrasi DKI Jakarta | Representasi `2020` | `2026-12-25` | Tingkat Kota/Kabupaten Administrasi (ADM2), bukan kecamatan. |
+| **LPS — Tingkat Bunga Penjaminan** | Deposito Bank Umum IDR (`4,25%`) | `1 Des 2026 – 31 Jan 2027` | `2026-12-25` | Batas atas penjaminan; bunga aktual bank bervariasi. |
+| **Yahoo Finance — IHSG (`^JKSE`)** | Nasional (BEI), 61 bln | `2021-12 – 2026-12` | `2026-12-25` | Tidak mencakup dividen (*price index*); kinerja historis bukan jaminan. |
+| **Yahoo Finance — Emas Spot (`GC=F × IDR=X`)** | Global dalam IDR/gram, 47 bln cocok | `2022-01 – 2026-12` | `2026-12-25` | Belum mencakup spread beli–jual emas fisik ritel. |
+| **Harga Transaksi, Sewa & NJOP per Kecamatan** | 6 wilayah DKI Jakarta | — | `2026-12-25` | **Belum tersedia gratis secara terbuka.** Diisi opsional oleh pengguna via `data/templates/`. |
+
+### Konfigurasi Pajak (`docs/config/tax.json`)
+- **BPHTB DKI Jakarta:** `5%`, NPOPTKP `Rp250 jt` (pertama) / `Rp0` (ke-2 dst.) / `Rp1 M` (waris) — *Perda DKI No. 1 Tahun 2024*.
+- **PBB-P2 DKI Jakarta:** `0,5%`, NJOPTKP `Rp60 jt`, NJKP hunian `40%` — *Perda DKI No. 1 Tahun 2024 & Pergub No. 17 Tahun 2024*.
+- **PPh Final Penjual:** `2,5%` — *PP No. 34 Tahun 2016*.
+- **Honorarium PPAT (AJB):** Progresif maks `1% / 0,75% / 0,5% / 0,25%` — *Permen ATR/BPN No. 33 Tahun 2021*.
+- *Selalu verifikasi tarif & aturan terbaru sebelum melakukan transaksi.*
 
 ---
 
-## Reproduce Locally
+## Cara Menjalankan Pipeline & Pengujian
 
 ```bash
-# 1. Fit MMM, run 500x block bootstrap, export docs/data/mmm_summary.json
-python model/run_mmm_pipeline.py
+# 1. Jalankan seluruh pipeline data R (membutuhkan paket jsonlite, dplyr, readr, curl, stringr)
+Rscript data-pipeline/run_all.R
 
-# 2. Verify schema, math invariants, finite-difference mROI, and truthful badges
-python model/validate_output.py
+# 2. Uji validitas schema & aturan kejujuran data (testthat)
+Rscript -e "testthat::test_file('data-pipeline/tests/test_pipeline.R')"
 
-# 3. Run pure JS optimizer unit tests (verifies Python ↔ JS parity)
-node --test tests/test_optimizer.mjs
+# 3. Uji mesin kalkulator ROI, KPR, pajak DKI, & simulasi Monte Carlo
+node --test tests/test_roi_engine.mjs
 
-# 4. Serve the static GitHub Pages site locally
+# 4. (Opsional) Ekstrak ringkasan PDF SHPR BI terbaru di data-pipeline/raw/bi_shpr/
+python data-pipeline/extract_shpr_pdf.py
+
+# 5. Jalankan lokal
 python -m http.server 4173 --directory docs
 ```
 
-Open `http://localhost:4173/` (or add `?fallback2d=1` to inspect the 2D Isometric SVG fallback, or `?embed=1` to inspect the compact portfolio iframe layout).
+### Mengisi Data Sampel Wilayah Sendiri (Sah, Tanpa Scraping)
+Salin `data/templates/listing_samples.csv`, `rental_samples.csv`, dan/atau `njop_wilayah.csv` ke `data/user/`, ikuti aturan kolom pada `data/templates/README_TEMPLATE.md`, lalu jalankan:
+```bash
+Rscript data-pipeline/04_aggregate_user_samples.R
+```
 
-## Data Provenance & License
+---
 
-- **Dataset:** Meta Robyn open-source simulated weekly benchmark (`dt_simulated_weekly`, `facebookexperimental/Robyn`).
-- **Code License:** MIT © 2026 Muhamad Fadhli Alfarizi.
+## Disclaimer
+Dashboard ini dibuat untuk tujuan **edukasi dan analisis data**. Seluruh hasil kalkulator adalah estimasi berdasarkan asumsi dan **bukan nasihat keuangan, investasi, pajak, atau hukum**.
