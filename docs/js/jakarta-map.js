@@ -1,326 +1,586 @@
 /**
- * Peta Choropleth SVG Interaktif — 6 Wilayah Administrasi Provinsi DKI Jakarta
- * Sumber batas: geoBoundaries IDN ADM2 (CC BY 3.0 IGO, 2020)
+ * Peta Satelit Interaktif Leaflet — 267 Kelurahan DKI Jakarta (City Lights Edition)
  *
- * Menampilkan 5 Kota Administrasi daratan secara besar & proporsional di tengah,
- * serta Kabupaten Administrasi Kepulauan Seribu dalam bingkai inset utara yang rapi
- * sehingga ke-6 wilayah mudah dilihat, di-hover, dan diklik di desktop maupun HP.
+ * Fitur utama:
+ *  - Inverse Spotlight Mask Canvas: meredupkan provinsi sekitar (Banten, Jabar, laut)
+ *    ke #020D1D sehingga DKI Jakarta bersinar penuh dengan kontras tinggi.
+ *  - Live Blurred Interactive Map Backdrop: peta latar belakang non-interaktif yang
+ *    ikut tersinkronisasi dengan posisi, zoom, dan mode Satelit/Malam peta utama.
+ *  - Basemap keyless Esri World Imagery + Reference (Satelit) & Dark Gray Canvas (Malam).
+ *  - Palet resmi City Lights: #D71432, #F88A01, #D3F4FF, #7D77DE, #013375, #020D1D.
  */
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function el(tag, attrs = {}) {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    node.setAttribute(k, String(v));
-  }
-  return node;
-}
+const DKI_MAINLAND_BOUNDS = [
+  [-6.375, 106.68],
+  [-6.08, 106.98],
+];
 
 function cssVar(name, fallback) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
 function fmtCompactRp(val) {
-  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Data belum tersedia';
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Belum tersedia';
   const n = Number(val);
-  if (n >= 1e9) return `Rp${(n / 1e9).toFixed(2)} M`;
-  if (n >= 1e6) return `Rp${(n / 1e6).toFixed(1)} jt`;
+  if (n >= 1e9) return `Rp${(n / 1e9).toFixed(2).replace('.', ',')} M`;
+  if (n >= 1e6) return `Rp${(n / 1e6).toFixed(1).replace('.', ',')} jt`;
   return `Rp${Math.round(n).toLocaleString('id-ID')}`;
 }
 
-function collectCoords(geom) {
-  const pts = [];
-  const walk = (c) => {
-    if (typeof c[0] === 'number' && typeof c[1] === 'number') {
-      pts.push(c);
-    } else if (Array.isArray(c)) {
-      for (const item of c) walk(item);
-    }
-  };
-  walk(geom.coordinates);
-  return pts;
-}
-
-function bboxForFeatures(features) {
-  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
-  for (const f of features) {
-    for (const [lon, lat] of collectCoords(f.geometry)) {
-      if (lon < minLon) minLon = lon;
-      if (lon > maxLon) maxLon = lon;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-  }
-  return { minLon, minLat, maxLon, maxLat };
-}
-
-function projectRing(ring, proj) {
-  if (!ring || ring.length < 3) return '';
-  return ring
-    .map(([lon, lat], i) => {
-      const [x, y] = proj(lon, lat);
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ') + ' Z';
-}
-
-function geometryToPath(geom, proj) {
-  if (geom.type === 'Polygon') {
-    return geom.coordinates.map((ring) => projectRing(ring, proj)).join(' ');
-  }
-  if (geom.type === 'MultiPolygon') {
-    return geom.coordinates
-      .map((poly) => poly.map((ring) => projectRing(ring, proj)).join(' '))
-      .join(' ');
-  }
-  return '';
-}
-
-function centroidOfBox(geom, proj) {
-  const pts = collectCoords(geom);
-  if (!pts.length) return [0, 0];
-  let sx = 0, sy = 0;
-  for (const [lon, lat] of pts) {
-    const [x, y] = proj(lon, lat);
-    sx += x; sy += y;
-  }
-  return [sx / pts.length, sy / pts.length];
-}
-
-function makeProjector(bbox, x0, y0, width, height) {
-  const spanLon = Math.max(bbox.maxLon - bbox.minLon, 1e-6);
-  const spanLat = Math.max(bbox.maxLat - bbox.minLat, 1e-6);
-  const cosLat = Math.cos(((bbox.minLat + bbox.maxLat) / 2) * (Math.PI / 180));
-  const scaledLon = spanLon * cosLat;
-  const scale = Math.min(width / scaledLon, height / spanLat);
-  const drawW = scaledLon * scale;
-  const drawH = spanLat * scale;
-  const ox = x0 + (width - drawW) / 2;
-  const oy = y0 + (height - drawH) / 2;
-  return (lon, lat) => [
-    ox + (lon - bbox.minLon) * cosLat * scale,
-    oy + (bbox.maxLat - lat) * scale,
-  ];
-}
-
-function metricValueFor(region, metricKey) {
-  if (!region) return null;
-  if (metricKey === 'kelengkapan') return region.n_listing + region.n_sewa + region.n_njop;
-  if (metricKey === 'harga') return region.median_harga_m2_idr;
-  if (metricKey === 'yield') return region.gross_yield_pct;
-  if (metricKey === 'njop') return region.njop_bumi_max_m2_idr;
+function metricValueFor(item, swItem, lisaItem, metricKey) {
+  if (metricKey === 'kelengkapan') return item ? item.n_listing + item.n_sewa + item.n_njop : 0;
+  if (metricKey === 'tetangga') return swItem?.n_tetangga ?? null;
+  if (metricKey === 'jarak_cbd') return swItem?.jarak_scbd_km ?? null;
+  if (metricKey === 'harga') return item?.median_harga_m2_idr ?? null;
+  if (metricKey === 'lisa') return lisaItem?.klaster ?? null;
   return null;
 }
 
 function formatMetricLabel(val, metricKey) {
   if (val === null || val === undefined) return 'Belum tersedia';
   if (metricKey === 'kelengkapan') return `${val} sampel`;
-  if (metricKey === 'harga' || metricKey === 'njop') return `${fmtCompactRp(val)} / m²`;
-  if (metricKey === 'yield') return `${Number(val).toFixed(2)}% / thn`;
+  if (metricKey === 'tetangga') return `${val} tetangga`;
+  if (metricKey === 'jarak_cbd') return `${Number(val).toFixed(2).replace('.', ',')} km dari SCBD`;
+  if (metricKey === 'harga') return `${fmtCompactRp(val)} / m²`;
+  if (metricKey === 'lisa') {
+    const names = {
+      HH: 'Hotspot (HH)',
+      LL: 'Coldspot (LL)',
+      HL: 'Outlier Tinggi–Rendah (HL)',
+      LH: 'Outlier Rendah–Tinggi (LH)',
+      NS: 'Tidak Signifikan',
+    };
+    return names[val] || 'Belum tersedia';
+  }
   return String(val);
 }
 
 function fillForValue(val, minV, maxV, metricKey) {
-  const noData = cssVar('--map-no-data', '#162620');
-  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  if (val === null || val === undefined) return noData;
-  if (metricKey === 'kelengkapan' && val <= 0) return noData;
-  const t = maxV > minV ? (val - minV) / (maxV - minV) : 0.7;
-  // Monochromatic emerald intensity ramp (anti-slop, high contrast)
-  const alpha = (isLight ? 0.30 : 0.28) + Math.min(Math.max(t, 0), 1) * 0.62;
-  return isLight
-    ? `rgba(5, 150, 105, ${alpha.toFixed(2)})`
-    : `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
+  if (val === null || val === undefined) return '#013375';
+  if (metricKey === 'lisa') {
+    if (val === 'HH') return cssVar('--lisa-hh', '#D71432');
+    if (val === 'LL') return cssVar('--lisa-ll', '#7D77DE');
+    if (val === 'HL') return cssVar('--lisa-hl', '#F88A01');
+    if (val === 'LH') return cssVar('--lisa-lh', '#D3F4FF');
+    if (val === 'NS') return cssVar('--lisa-ns', '#013375');
+    return '#013375';
+  }
+  if (metricKey === 'kelengkapan' && val <= 0) return '#013375';
+  const tRaw = maxV > minV ? (val - minV) / (maxV - minV) : 0.7;
+  const t = Math.min(Math.max(tRaw, 0), 1);
+
+  if (metricKey === 'tetangga') {
+    return t > 0.66 ? '#D3F4FF' : t > 0.33 ? '#7D77DE' : '#013375';
+  }
+  if (metricKey === 'jarak_cbd') {
+    const inv = 1 - t;
+    return inv > 0.66 ? '#F88A01' : inv > 0.33 ? '#7D77DE' : '#013375';
+  }
+  if (metricKey === 'harga') {
+    return t > 0.66 ? '#F88A01' : t > 0.33 ? '#7D77DE' : '#013375';
+  }
+  return t > 0.66 ? '#F88A01' : t > 0.33 ? '#D3F4FF' : '#7D77DE';
 }
 
-const SHORT_NAMES = {
-  jkt_pusat: 'Jakpus',
-  jkt_selatan: 'Jaksel',
-  jkt_barat: 'Jakbar',
-  jkt_timur: 'Jaktim',
-  jkt_utara: 'Jakut',
-  kep_seribu: 'Kep. Seribu',
-};
+function curvedArcLatLngs(lat1, lng1, lat2, lng2, steps = 14) {
+  const dLat = lat2 - lat1;
+  const dLng = lng2 - lng1;
+  const dist = Math.hypot(dLat, dLng);
+  const offset = Math.min(0.012, dist * 0.24);
+  const midLat = (lat1 + lat2) / 2 + offset;
+  const midLng = (lng1 + lng2) / 2;
+  const pts = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const inv = 1 - t;
+    pts.push([
+      inv * inv * lat1 + 2 * inv * t * midLat + t * t * lat2,
+      inv * inv * lng1 + 2 * inv * t * midLng + t * t * lng2,
+    ]);
+  }
+  return pts;
+}
+
+/**
+ * Custom Canvas Inverse Spotlight Mask Layer:
+ * Meredupkan area DI LUAR DKI Jakarta sehingga 267 kelurahan DKI tampil sangat kontras.
+ */
+function createJakartaMaskLayer(L, featureCollections) {
+  const MaskLayer = L.Layer.extend({
+    onAdd(map) {
+      this._map = map;
+      const pane = map.getPane('maskPane') || map.getPane('overlayPane');
+      this._canvas = L.DomUtil.create('canvas', 'dki-spotlight-mask', pane);
+      this._canvas.style.position = 'absolute';
+      this._canvas.style.pointerEvents = 'none';
+      this._ctx = this._canvas.getContext('2d');
+      map.on('moveend zoomend resize', this._redraw, this);
+      this._redraw();
+    },
+    onRemove(map) {
+      map.off('moveend zoomend resize', this._redraw, this);
+      if (this._canvas && this._canvas.parentNode) {
+        this._canvas.parentNode.removeChild(this._canvas);
+      }
+      this._canvas = null;
+      this._ctx = null;
+    },
+    _drawRing(ctx, ring) {
+      for (let i = 0; i < ring.length; i += 1) {
+        const pt = this._map.latLngToContainerPoint([ring[i][1], ring[i][0]]);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+    },
+    _drawGeometry(ctx, geom) {
+      if (!geom) return;
+      if (geom.type === 'Polygon') {
+        if (geom.coordinates[0]) this._drawRing(ctx, geom.coordinates[0]);
+      } else if (geom.type === 'MultiPolygon') {
+        for (const poly of geom.coordinates) {
+          if (poly[0]) this._drawRing(ctx, poly[0]);
+        }
+      }
+    },
+    _redraw() {
+      if (!this._map || !this._canvas || !this._ctx) return;
+      const size = this._map.getSize();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const topLeft = this._map.containerPointToLayerPoint([0, 0]);
+      L.DomUtil.setPosition(this._canvas, topLeft);
+      this._canvas.width = Math.max(1, Math.round(size.x * dpr));
+      this._canvas.height = Math.max(1, Math.round(size.y * dpr));
+      this._canvas.style.width = `${size.x}px`;
+      this._canvas.style.height = `${size.y}px`;
+
+      const ctx = this._ctx;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size.x, size.y);
+
+      const z = this._map.getZoom();
+      // Lebih tegas di zoom makro agar DKI mencolok; sedikit longgar saat zoom bangunan (>= 14)
+      const maskAlpha = z >= 15 ? 0.44 : z >= 14 ? 0.52 : 0.68;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(2, 13, 29, ${maskAlpha})`;
+      ctx.fillRect(0, 0, size.x, size.y);
+
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000000';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (const fc of featureCollections) {
+        if (!fc?.features) continue;
+        for (const f of fc.features) {
+          this._drawGeometry(ctx, f.geometry);
+        }
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  });
+  return new MaskLayer();
+}
+
+/**
+ * Inisialisasi peta latar blur non-interaktif yang selalu sinkron dengan peta utama.
+ */
+function initBlurredMapBackdrop(L, container, initialBasemap) {
+  if (!container) return null;
+  container.innerHTML = '';
+
+  const bgMap = L.map(container, {
+    center: [-6.2088, 106.8456],
+    zoom: 10,
+    minZoom: 8,
+    maxZoom: 16,
+    zoomControl: false,
+    attributionControl: false,
+    dragging: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    boxZoom: false,
+    keyboard: false,
+    touchZoom: false,
+    tap: false,
+  });
+
+  const bgSat = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 16 }
+  );
+  const bgDark = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 16 }
+  );
+  bgSat.on('tileerror', () => {});
+  bgDark.on('tileerror', () => {});
+
+  const setBasemap = (mode) => {
+    if (mode === 'dark') {
+      if (bgMap.hasLayer(bgSat)) bgMap.removeLayer(bgSat);
+      if (!bgMap.hasLayer(bgDark)) bgDark.addTo(bgMap);
+    } else {
+      if (bgMap.hasLayer(bgDark)) bgMap.removeLayer(bgDark);
+      if (!bgMap.hasLayer(bgSat)) bgSat.addTo(bgMap);
+    }
+  };
+  setBasemap(initialBasemap);
+
+  return {
+    sync(center, zoom) {
+      const targetZoom = Math.max(9, Math.min(15, zoom - 1));
+      bgMap.setView(center, targetZoom, { animate: true, duration: 0.55 });
+    },
+    setBasemap,
+    invalidate() {
+      bgMap.invalidateSize({ animate: false });
+    },
+  };
+}
 
 export function createJakartaMap({
   viewport,
-  geojson,
+  bgBackdropContainer = null,
+  kelurahanGeojson,
+  kotaOverlayGeojson,
   regionMetrics,
-  selectedId = 'jkt_selatan',
+  spatialWeights,
+  spatialAnalysis = null,
+  selectedKodeKel = '31.71.06.1001',
+  filterKota = 'all',
   metricKey = 'kelengkapan',
+  searchQuery = '',
+  basemap = 'satellite',
   onSelect,
   onHover,
 }) {
-  let currentSelected = selectedId;
-  let currentMetric = metricKey;
-
-  const metricById = new Map(regionMetrics.wilayah.map((w) => [w.id, w]));
-  const mainland = geojson.features.filter((f) => f.properties.id !== 'kep_seribu');
-  const kepSeribu = geojson.features.find((f) => f.properties.id === 'kep_seribu');
-
-  const mainBbox = bboxForFeatures(mainland);
-  const kepBbox = kepSeribu ? bboxForFeatures([kepSeribu]) : mainBbox;
-
-  // Layout 640x430: Inset Kepulauan Seribu rapi di kiri atas; 5 kota daratan memenuhi ruang utama
-  const projMain = makeProjector(mainBbox, 165, 22, 455, 386);
-  const projKep = makeProjector(kepBbox, 26, 48, 122, 168);
-
-  const svg = el('svg', {
-    viewBox: '0 0 640 430',
-    preserveAspectRatio: 'xMidYMid meet',
-    role: 'img',
-    'aria-label': 'Peta choropleth 6 wilayah administrasi Provinsi DKI Jakarta',
-  });
-
-  function render() {
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-
-    const textPrimary = cssVar('--text-primary', '#F2FBF7');
-    const textMuted = cssVar('--text-muted', '#6C877D');
-    const borderSub = cssVar('--border-default', 'rgba(167,243,208,0.18)');
-    const mapWater = cssVar('--map-water', 'rgba(56,189,248,0.06)');
-
-    // Compute scale range across regions that have valid values
-    const vals = regionMetrics.wilayah
-      .map((w) => metricValueFor(w, currentMetric))
-      .filter((v) => v !== null && v !== undefined && !(currentMetric === 'kelengkapan' && v <= 0));
-    const minV = vals.length ? Math.min(...vals) : 0;
-    const maxV = vals.length ? Math.max(...vals) : 1;
-
-    // Subtle inset frame for Kepulauan Seribu (6th region)
-    svg.appendChild(
-      el('rect', {
-        x: 16, y: 22, width: 142, height: 222, rx: 12,
-        fill: mapWater, stroke: borderSub, 'stroke-width': 1, 'stroke-dasharray': '4 4',
-      })
-    );
-    const insetLabel = el('text', {
-      x: 87, y: 40, fill: textMuted, 'font-size': 10,
-      'font-family': 'JetBrains Mono, monospace', 'text-anchor': 'middle', 'font-weight': 600,
-    });
-    insetLabel.textContent = 'INSET UTARA (6/6)';
-    svg.appendChild(insetLabel);
-
-    const kepCaption = el('text', {
-      x: 87, y: 232, fill: textPrimary, 'font-size': 10.5,
-      'font-family': 'Plus Jakarta Sans, sans-serif', 'text-anchor': 'middle', 'font-weight': 600,
-    });
-    kepCaption.textContent = 'Kep. Seribu';
-    svg.appendChild(kepCaption);
-
-    // Subtle compass marker
-    const compass = el('g', { transform: 'translate(596, 42)', opacity: 0.72 });
-    compass.appendChild(el('path', { d: 'M0 -14 L4 -2 L0 -5 L-4 -2 Z', fill: cssVar('--accent-emerald', '#34D399') }));
-    const nTxt = el('text', {
-      x: 0, y: 12, fill: textMuted, 'font-size': 9.5,
-      'font-family': 'JetBrains Mono, monospace', 'text-anchor': 'middle', 'font-weight': 700,
-    });
-    nTxt.textContent = 'U';
-    compass.appendChild(nTxt);
-    svg.appendChild(compass);
-
-    // Render all 6 features
-    const ordered = kepSeribu ? [kepSeribu, ...mainland] : mainland;
-    for (const feat of ordered) {
-      const rid = feat.properties.id;
-      const isKep = rid === 'kep_seribu';
-      const proj = isKep ? projKep : projMain;
-      const regData = metricById.get(rid);
-      const val = metricValueFor(regData, currentMetric);
-      const fill = fillForValue(val, minV, maxV, currentMetric);
-
-      const path = el('path', {
-        d: geometryToPath(feat.geometry, proj),
-        fill,
-        class: `jkt-region${rid === currentSelected ? ' is-selected' : ''}`,
-        tabindex: 0,
-        role: 'button',
-        'aria-label': `${feat.properties.nama}: ${formatMetricLabel(val, currentMetric)}`,
-        'data-region-id': rid,
-      });
-
-      // Hit-area halo khusus Kepulauan Seribu agar mudah diklik/hover
-      const onEnter = () => onHover?.(regData, currentMetric, formatMetricLabel(val, currentMetric));
-      const onLeave = () => onHover?.(null, currentMetric, '');
-      const onClick = () => {
-        currentSelected = rid;
-        render();
-        onSelect?.(rid);
-      };
-
-      path.addEventListener('pointerenter', onEnter);
-      path.addEventListener('pointerleave', onLeave);
-      path.addEventListener('click', onClick);
-      path.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick();
-        }
-      });
-
-      svg.appendChild(path);
-
-      if (isKep) {
-        // Transparent click box covering the inset so islands are effortless to click
-        const hit = el('rect', {
-          x: 20, y: 46, width: 134, height: 174, fill: 'transparent', style: 'cursor:pointer;',
-        });
-        hit.addEventListener('pointerenter', onEnter);
-        hit.addEventListener('pointerleave', onLeave);
-        hit.addEventListener('click', onClick);
-        svg.appendChild(hit);
-      } else {
-        const [cx, cy] = centroidOfBox(feat.geometry, proj);
-        // Penyesuaian kecil agar label tiap wilayah berada rapi di tengah poligon
-        const dy = rid === 'jkt_utara' ? 2 : rid === 'jkt_pusat' ? 2 : 4;
-        const dx = rid === 'jkt_utara' ? 18 : rid === 'jkt_timur' ? 6 : rid === 'jkt_barat' ? -6 : 0;
-        const lbl = el('text', {
-          x: (cx + dx).toFixed(1),
-          y: (cy + dy).toFixed(1),
-          fill: textPrimary,
-          'font-size': 11,
-          'font-family': 'Plus Jakarta Sans, sans-serif',
-          'font-weight': 700,
-          'text-anchor': 'middle',
-          'pointer-events': 'none',
-        });
-        lbl.textContent = SHORT_NAMES[rid] || feat.properties.nama;
-        svg.appendChild(lbl);
-
-        const sub = el('text', {
-          x: (cx + dx).toFixed(1),
-          y: (cy + dy + 13).toFixed(1),
-          fill: textMuted,
-          'font-size': 9,
-          'font-family': 'JetBrains Mono, monospace',
-          'text-anchor': 'middle',
-          'pointer-events': 'none',
-        });
-        sub.textContent = val === null || (currentMetric === 'kelengkapan' && val === 0)
-          ? 'n=0'
-          : formatMetricLabel(val, currentMetric).replace(' / m²', '').replace(' / thn', '');
-        svg.appendChild(sub);
-      }
-    }
+  const L = window.L;
+  if (!L) {
+    viewport.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-secondary);">Leaflet gagal dimuat dari CDN.</div>';
+    return null;
   }
 
+  let currentMetrics = regionMetrics;
+  let currentAnalysis = spatialAnalysis;
+  let currentSelected = selectedKodeKel;
+  let currentKota = filterKota;
+  let currentMetric = metricKey;
+  let currentQuery = searchQuery.trim().toLowerCase();
+  let currentBasemap = basemap;
+  let metricByKode = new Map(currentMetrics.kelurahan.map((k) => [k.kode_kel, k]));
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const backdrop = initBlurredMapBackdrop(L, bgBackdropContainer, currentBasemap);
+
   viewport.innerHTML = '';
-  viewport.appendChild(svg);
-  render();
+  const mapDiv = document.createElement('div');
+  mapDiv.style.width = '100%';
+  mapDiv.style.height = '100%';
+  viewport.appendChild(mapDiv);
+
+  const zoomBadge = document.createElement('div');
+  zoomBadge.className = 'map-zoom-badge';
+  zoomBadge.textContent = 'Zoom 11 · Satelit';
+  viewport.appendChild(zoomBadge);
+
+  const map = L.map(mapDiv, {
+    center: [-6.2088, 106.8456],
+    zoom: 11,
+    minZoom: 9,
+    maxZoom: 19,
+    zoomControl: true,
+    preferCanvas: false,
+    attributionControl: true,
+  });
+
+  // Pane berurutan: tile -> mask spotlight -> poligon kelurahan -> batas glow DKI -> label -> busur spasial
+  map.createPane('maskPane');
+  map.getPane('maskPane').style.zIndex = '390';
+  map.getPane('maskPane').style.pointerEvents = 'none';
+
+  map.createPane('kotaOverlayPane');
+  map.getPane('kotaOverlayPane').style.zIndex = '430';
+  map.getPane('kotaOverlayPane').style.pointerEvents = 'none';
+
+  map.createPane('labelsPane');
+  map.getPane('labelsPane').style.zIndex = '450';
+  map.getPane('labelsPane').style.pointerEvents = 'none';
+
+  map.createPane('arcsPane');
+  map.getPane('arcsPane').style.zIndex = '465';
+  map.getPane('arcsPane').style.pointerEvents = 'none';
+
+  const satLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { attribution: 'Esri, Maxar, Earthstar Geographics', maxZoom: 19, maxNativeZoom: 18 }
+  );
+  const satLabelsLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 19, maxNativeZoom: 18, opacity: 0.9, pane: 'labelsPane' }
+  );
+  const satRoadsLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 19, maxNativeZoom: 18, opacity: 0.48, pane: 'labelsPane' }
+  );
+  const darkLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    { attribution: 'Esri, HERE, Garmin, OpenStreetMap', maxZoom: 16 }
+  );
+  const darkLabelsLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 16, opacity: 0.92, pane: 'labelsPane' }
+  );
+
+  [satLayer, satLabelsLayer, satRoadsLayer, darkLayer, darkLabelsLayer].forEach((tl) => {
+    tl.on('tileerror', () => {});
+  });
+
+  function applyBasemap(nextMode) {
+    currentBasemap = nextMode;
+    const tilePane = map.getPane('tilePane');
+    if (nextMode === 'dark') {
+      [satLayer, satLabelsLayer, satRoadsLayer].forEach((l) => map.hasLayer(l) && map.removeLayer(l));
+      [darkLayer, darkLabelsLayer].forEach((l) => !map.hasLayer(l) && l.addTo(map));
+      if (tilePane) tilePane.classList.remove('is-satellite');
+    } else {
+      [darkLayer, darkLabelsLayer].forEach((l) => map.hasLayer(l) && map.removeLayer(l));
+      [satLayer, satLabelsLayer, satRoadsLayer].forEach((l) => !map.hasLayer(l) && l.addTo(map));
+      if (tilePane) tilePane.classList.add('is-satellite');
+    }
+    backdrop?.setBasemap(nextMode);
+    updateZoomBadge();
+  }
+
+  function updateZoomBadge() {
+    const z = map.getZoom();
+    const label = currentBasemap === 'dark' ? 'Malam' : 'Satelit';
+    const detail = z >= 16 ? ' · Bangunan' : z >= 14 ? ' · Kelurahan' : '';
+    zoomBadge.textContent = `Z${z} · ${label}${detail}`;
+  }
+
+  // Pasang Inverse Spotlight Mask agar DKI Jakarta mencolok kontras dari provinsi lain
+  createJakartaMaskLayer(L, [kelurahanGeojson, kotaOverlayGeojson]).addTo(map);
+
+  // Garis batas DKI bercahaya (#D3F4FF) agar kontras terhadap area luar yang gelap
+  if (kotaOverlayGeojson?.features?.length) {
+    L.geoJSON(kotaOverlayGeojson, {
+      pane: 'kotaOverlayPane',
+      interactive: false,
+      style: {
+        color: '#D3F4FF',
+        weight: 1.8,
+        opacity: 0.85,
+        fillOpacity: 0,
+      },
+    }).addTo(map);
+  }
+
+  const layerByKode = new Map();
+  L.geoJSON(kelurahanGeojson, {
+    style: () => ({ weight: 0.65, opacity: 0.45, fillOpacity: 0.1 }),
+    onEachFeature: (feature, layer) => {
+      const p = feature.properties;
+      layerByKode.set(p.kode_kel, layer);
+
+      layer.on('mouseover', () => {
+        const item = metricByKode.get(p.kode_kel);
+        const swItem = spatialWeights?.kelurahan?.[p.kode_kel];
+        const lisaItem = currentAnalysis?.lisaByKode?.[p.kode_kel] || null;
+        const val = metricValueFor(item, swItem, lisaItem, currentMetric);
+        layer.setStyle({ weight: 2.2, color: '#F88A01', opacity: 1 });
+        if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) layer.bringToFront();
+        onHover?.(item, currentMetric, formatMetricLabel(val, currentMetric), swItem, lisaItem);
+      });
+
+      layer.on('mouseout', () => {
+        restyleSingle(p.kode_kel);
+        onHover?.(null, currentMetric, '', null, null);
+      });
+
+      layer.on('click', () => {
+        currentSelected = p.kode_kel;
+        restyleAll();
+        drawNeighborArcs();
+        focusKelurahan(p.kode_kel);
+        onSelect?.(p.kode_kel);
+      });
+    },
+  }).addTo(map);
+
+  const arcsGroup = L.layerGroup().addTo(map);
+
+  function computeRange() {
+    if (currentMetric === 'lisa') return { minV: 0, maxV: 1 };
+    const scopeList =
+      currentKota === 'all'
+        ? currentMetrics.kelurahan
+        : currentMetrics.kelurahan.filter((k) => k.wilayah_id === currentKota);
+    const lisaByKode = currentAnalysis?.lisaByKode || {};
+    const vals = scopeList
+      .map((k) =>
+        metricValueFor(k, spatialWeights?.kelurahan?.[k.kode_kel], lisaByKode[k.kode_kel], currentMetric)
+      )
+      .filter((v) => v !== null && v !== undefined && !(currentMetric === 'kelengkapan' && v <= 0));
+    return { minV: vals.length ? Math.min(...vals) : 0, maxV: vals.length ? Math.max(...vals) : 1 };
+  }
+
+  let currentRange = { minV: 0, maxV: 1 };
+  let currentNeighborSet = new Set();
+
+  function restyleSingle(kodeKel) {
+    const layer = layerByKode.get(kodeKel);
+    if (!layer) return;
+    const p = layer.feature.properties;
+    const item = metricByKode.get(kodeKel);
+    const swItem = spatialWeights?.kelurahan?.[kodeKel];
+    const lisaItem = currentAnalysis?.lisaByKode?.[kodeKel] || null;
+    const val = metricValueFor(item, swItem, lisaItem, currentMetric);
+
+    const isSelected = kodeKel === currentSelected;
+    const isNeighbor = !isSelected && currentNeighborSet.has(kodeKel);
+    const q = currentQuery;
+    const isMatch = !q || p.nama_kel.toLowerCase().includes(q) || p.nama_kec.toLowerCase().includes(q) || p.kode_kel.toLowerCase().includes(q);
+    const inKota = currentKota === 'all' || p.wilayah_id === currentKota;
+
+    const z = map.getZoom();
+    const fillColor = q && isMatch ? '#F88A01' : fillForValue(val, currentRange.minV, currentRange.maxV, currentMetric);
+
+    let baseFillOp = currentMetric === 'kelengkapan' && val <= 0 ? 0.04 : 0.34;
+    if (currentMetric === 'lisa' && val === 'NS') baseFillOp = 0.18;
+    if (z >= 15) baseFillOp = Math.min(baseFillOp, 0.14);
+    if (isSelected && z >= 14) baseFillOp = 0.08;
+    if (!inKota || (q && !isMatch)) baseFillOp = 0.02;
+
+    const strokeColor = isSelected
+      ? '#F88A01'
+      : isNeighbor
+        ? '#D3F4FF'
+        : q && isMatch
+          ? '#F88A01'
+          : 'rgba(211, 244, 255, 0.40)';
+    const weight = isSelected ? 2.8 : isNeighbor ? 1.5 : q && isMatch ? 1.6 : 0.55;
+    const opacity = !inKota || (q && !isMatch) ? 0.16 : isSelected || isNeighbor ? 0.98 : 0.55;
+
+    layer.setStyle({ fillColor, fillOpacity: baseFillOp, color: strokeColor, weight, opacity });
+  }
+
+  function restyleAll() {
+    currentRange = computeRange();
+    const selSw = spatialWeights?.kelurahan?.[currentSelected];
+    currentNeighborSet = new Set((selSw?.tetangga || []).map((e) => e[0]));
+    for (const kode of layerByKode.keys()) restyleSingle(kode);
+    const selLayer = layerByKode.get(currentSelected);
+    if (selLayer) selLayer.bringToFront();
+  }
+
+  function drawNeighborArcs() {
+    arcsGroup.clearLayers();
+    const selSw = spatialWeights?.kelurahan?.[currentSelected];
+    if (!selSw || currentQuery) return;
+    const selPrice = metricByKode.get(currentSelected)?.median_harga_m2_idr ?? null;
+
+    const edges = (selSw.tetangga || []).slice(0, 8);
+    for (const [nbrKode] of edges) {
+      const nbrSw = spatialWeights?.kelurahan?.[nbrKode];
+      if (!nbrSw) continue;
+      const nbrPrice = metricByKode.get(nbrKode)?.median_harga_m2_idr ?? null;
+      let color = '#F88A01';
+      if (selPrice && nbrPrice) {
+        if (nbrPrice > selPrice * 1.01) color = '#D3F4FF';
+        else if (nbrPrice < selPrice * 0.99) color = '#D71432';
+      }
+      L.polyline(curvedArcLatLngs(selSw.lat, selSw.lng, nbrSw.lat, nbrSw.lng), {
+        pane: 'arcsPane', color, weight: 1.75, opacity: 0.9, dashArray: '5 4', interactive: false,
+      }).addTo(arcsGroup);
+      L.circleMarker([nbrSw.lat, nbrSw.lng], {
+        pane: 'arcsPane', radius: 3.2, fillColor: color, fillOpacity: 1, color: '#020D1D', weight: 1, interactive: false,
+      }).addTo(arcsGroup);
+    }
+
+    L.circleMarker([selSw.lat, selSw.lng], {
+      pane: 'arcsPane', radius: 5, fillColor: '#D3F4FF', fillOpacity: 1, color: '#F88A01', weight: 2, interactive: false,
+    }).addTo(arcsGroup);
+  }
+
+  function focusKelurahan(kodeKel, maxZoom = 17) {
+    const layer = layerByKode.get(kodeKel);
+    if (!layer) return;
+    const bounds = layer.getBounds();
+    if (!bounds.isValid()) return;
+    if (reduceMotion) map.fitBounds(bounds, { padding: [36, 36], maxZoom });
+    else map.flyToBounds(bounds, { padding: [36, 36], maxZoom, duration: 0.8 });
+  }
+
+  function focusKota(kotaId) {
+    if (kotaId === 'all') { resetView(); return; }
+    const group = [];
+    for (const layer of layerByKode.values()) {
+      if (layer.feature.properties.wilayah_id === kotaId) group.push(layer);
+    }
+    if (!group.length) return;
+    const bounds = L.featureGroup(group).getBounds();
+    if (reduceMotion) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+    else map.flyToBounds(bounds, { padding: [24, 24], maxZoom: 14, duration: 0.75 });
+  }
+
+  function resetView() {
+    if (reduceMotion) map.fitBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12] });
+    else map.flyToBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12], duration: 0.7 });
+  }
+
+  map.on('moveend zoomend', () => {
+    updateZoomBadge();
+    restyleAll();
+    backdrop?.sync(map.getCenter(), map.getZoom());
+  });
+
+  applyBasemap(currentBasemap);
+  map.fitBounds(DKI_MAINLAND_BOUNDS, { padding: [12, 12] });
+  restyleAll();
+  drawNeighborArcs();
+  backdrop?.sync(map.getCenter(), map.getZoom());
 
   return {
-    setMetric(nextMetric) {
-      currentMetric = nextMetric;
-      render();
+    setMetric(m) { currentMetric = m; restyleAll(); },
+    setKota(kotaId) { currentKota = kotaId; restyleAll(); focusKota(kotaId); },
+    setQuery(q) {
+      currentQuery = (q || '').trim().toLowerCase();
+      restyleAll();
+      drawNeighborArcs();
+      if (currentQuery.length >= 3) {
+        const matches = [];
+        for (const layer of layerByKode.values()) {
+          const p = layer.feature.properties;
+          if (p.nama_kel.toLowerCase().includes(currentQuery) || p.nama_kec.toLowerCase().includes(currentQuery)) {
+            matches.push(layer);
+          }
+        }
+        if (matches.length === 1) focusKelurahan(matches[0].feature.properties.kode_kel, 16);
+      }
     },
-    setSelected(nextId) {
-      currentSelected = nextId;
-      render();
+    setSelected(kode, { zoomIn = false } = {}) {
+      currentSelected = kode;
+      restyleAll();
+      drawNeighborArcs();
+      if (zoomIn) focusKelurahan(kode, 17);
     },
-    setTheme() {
-      render();
+    focusSelected() { focusKelurahan(currentSelected, 17); },
+    setBasemap(mode) { applyBasemap(mode); restyleAll(); },
+    resetView,
+    setData(nextMetrics, nextAnalysis) {
+      currentMetrics = nextMetrics;
+      currentAnalysis = nextAnalysis;
+      metricByKode = new Map(currentMetrics.kelurahan.map((k) => [k.kode_kel, k]));
+      restyleAll();
+      drawNeighborArcs();
     },
-    rerender: render,
+    invalidateSize() {
+      map.invalidateSize({ animate: false });
+      backdrop?.invalidate();
+    },
+    rerender() { restyleAll(); drawNeighborArcs(); },
   };
 }

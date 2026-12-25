@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BASE RESET, TIPOGRAFI & TATA LETAK RESPONSIF
+   BASE RESET, BLURRED INTERACTIVE MAP BACKDROP & TATA LETAK
    ========================================================================== */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -17,16 +17,53 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  position: relative;
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.55;
   color: var(--text-primary);
-  background-color: var(--bg-canvas);
-  background-image: var(--bg-radial-glow);
-  background-repeat: no-repeat;
+  background: transparent;
   overflow-x: hidden;
-  transition: background-color var(--dur-base) var(--ease-out-expo),
-              color var(--dur-base) var(--ease-out-expo);
+}
+
+[hidden] { display: none !important; }
+
+/* Background blur live dari peta interaktif Leaflet (tanpa ilustrasi gedung) */
+#bg-map-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-bg);
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--city-midnight);
+}
+
+#bg-map-canvas {
+  position: absolute;
+  inset: -48px;
+  width: calc(100% + 96px);
+  height: calc(100% + 96px);
+  filter: blur(26px) saturate(140%) brightness(0.42) contrast(1.12);
+  transform: scale(1.06);
+  background: var(--city-midnight);
+}
+
+.bg-map-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 55% at 18% 12%, rgba(1, 51, 117, 0.34), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 88% 85%, rgba(125, 119, 222, 0.16), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 62% 28%, rgba(248, 138, 1, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(2, 13, 29, 0.38) 0%, rgba(2, 13, 29, 0.56) 100%);
+  pointer-events: none;
+}
+
+.topbar,
+.app-container,
+.app-footer {
+  position: relative;
+  z-index: var(--z-base);
 }
 
 h1, h2, h3, h4, p { margin: 0; }
@@ -39,7 +76,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent-emerald);
+  outline: 2px solid var(--accent-ice);
   outline-offset: 2px;
 }
 
@@ -55,28 +92,26 @@ select:focus-visible,
   z-index: 999;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
-  background: var(--accent-emerald);
+  background: var(--accent-primary);
   color: var(--text-inverse);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--text-sm);
 }
-
 .skip-link:focus { top: var(--space-3); }
 
 .app-container {
   width: 100%;
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-10);
+  padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
 .tab-panel {
   display: none;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
   animation: panelFade var(--dur-base) var(--ease-out-expo);
 }
-
 .tab-panel.is-active { display: flex; }
 
 @keyframes panelFade {
@@ -84,50 +119,49 @@ select:focus-visible,
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Asimetri terstruktur: peta satelit jadi jangkar visual utama */
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.36fr);
+  gap: var(--space-5);
   align-items: stretch;
 }
 
 .region-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.68fr);
+  gap: var(--space-5);
   align-items: stretch;
 }
 
 .charts-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-
-.kpi-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .calc-layout {
   display: grid;
-  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: var(--space-5);
   align-items: start;
 }
 
 .calc-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 1px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--border-hairline);
+  overflow: hidden;
 }
 
 .app-footer {
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-8);
-  border-top: 1px solid var(--border-subtle);
+  padding: 14px var(--space-6) 20px;
+  border-top: 1px solid var(--border-hairline);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -137,21 +171,24 @@ select:focus-visible,
   color: var(--text-muted);
 }
 
+.footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
 .app-footer a {
   color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  transition: color var(--dur-fast) ease;
 }
-
-.app-footer a:hover { color: var(--accent-emerald); }
+.app-footer a:hover { color: var(--accent-primary); }
 
 /* Embedded iframe mode (?embed=1) */
-html.is-embedded { --topbar-h: 46px; }
-html.is-embedded .app-container { padding: var(--space-4) var(--space-4) var(--space-6); }
+html.is-embedded { --topbar-h: 48px; }
+html.is-embedded .app-container { padding: var(--space-3) var(--space-4) var(--space-5); }
 html.is-embedded .tab-panel { gap: var(--space-4); }
-html.is-embedded .hero-title { font-size: clamp(1.5rem, 2.5vw, 2rem); }
+html.is-embedded .hero-title { font-size: clamp(1.55rem, 2.4vw, 2rem); }
 html.is-embedded .hide-in-embed { display: none !important; }
-html.is-embedded .app-footer { padding: var(--space-4); }
+html.is-embedded .app-footer { padding: 12px var(--space-4); }
 
 @media (max-width: 1080px) {
   .hero-grid,
@@ -166,12 +203,9 @@ html.is-embedded .app-footer { padding: var(--space-4); }
 }
 
 @media (max-width: 640px) {
-  .app-container { padding: var(--space-4) var(--space-3) var(--space-8); }
-  .kpi-grid-4,
-  .calc-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-  .app-footer { padding: var(--space-5) var(--space-3) var(--space-8); }
+  .app-container { padding: var(--space-3) var(--space-3) var(--space-6); }
+  .calc-kpi-grid { grid-template-columns: 1fr; }
+  .app-footer { padding: 14px var(--space-3) 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

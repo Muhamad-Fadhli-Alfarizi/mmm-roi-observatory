@@ -74,7 +74,7 @@ export function renderSummaryKpis(container, market, benchmarks) {
   container.innerHTML = cards
     .map(
       (c) => `
-      <div class="kpi-card${c.accent ? ' kpi-card--accent' : ''}">
+      <div class="kpi-cell${c.accent ? ' kpi-cell--accent' : ''}">
         <div class="kpi-top">
           <span class="kpi-label">${c.label}</span>
           <button type="button" class="info-tip" aria-label="Jelaskan ${c.label}">
@@ -90,100 +90,403 @@ export function renderSummaryKpis(container, market, benchmarks) {
     .join('');
 }
 
-export function renderMapHoverCard(el, regionData, metricLabel) {
+export function renderMapHoverCard(el, item, metricLabel, swItem = null, lisaItem = null) {
   if (!el) return;
-  if (!regionData) {
+  if (!item) {
     el.classList.remove('is-visible');
     return;
   }
-  const nTotal = regionData.n_listing + regionData.n_sewa + regionData.n_njop;
+  const nTotal = item.n_listing + item.n_sewa + item.n_njop;
+  const title = item.nama_kel ? `Kel. ${item.nama_kel}` : item.nama;
+  const sub = item.nama_kec ? `${item.nama_kec} · ${item.nama_kota}` : item.tipe;
+  const spatialRows = swItem
+    ? `<div class="hover-card-row"><span>Tetangga (${swItem.tipe_bobot === 'queen' ? 'Queen' : 'k-NN'})</span><strong>${swItem.n_tetangga} kel.</strong></div>
+       <div class="hover-card-row"><span>Jarak SCBD</span><strong>${swItem.jarak_scbd_km.toFixed(2).replace('.', ',')} km</strong></div>`
+    : '';
+  const lisaRow = lisaItem
+    ? `<div class="hover-card-row"><span>Klaster LISA</span><strong>${lisaItem.klaster} (p=${lisaItem.pValue.toFixed(3)})</strong></div>`
+    : '';
   el.innerHTML = `
     <div class="hover-card-head">
-      <span class="hover-card-title">${regionData.nama}</span>
-      ${reliabilityPill(regionData.peringkat_keandalan)}
+      <div>
+        <span class="hover-card-title">${title}</span>
+        <div style="font-size:0.68rem;color:var(--text-muted);">${sub}</div>
+      </div>
+      ${reliabilityPill(item.peringkat_keandalan)}
     </div>
-    <div class="hover-card-row"><span>Nilai Metrik</span><strong>${metricLabel}</strong></div>
+    <div class="hover-card-row"><span>Kode</span><strong>${item.kode_kel || item.kode_kota || '—'}</strong></div>
+    <div class="hover-card-row"><span>Metrik</span><strong>${metricLabel}</strong></div>
+    ${spatialRows}
+    ${lisaRow}
     <div class="hover-card-row"><span>Sampel Sah</span><strong>${nTotal} observasi</strong></div>
   `;
   el.classList.add('is-visible');
 }
 
-export function renderRegionInspector(container, region, onSendToCalc) {
-  if (!container || !region) return;
-  const hasData = region.status_data !== 'belum_tersedia';
+function lisaPill(klaster) {
+  const map = {
+    HH: ['pill-lisa-hh', 'HH · Hotspot'],
+    LL: ['pill-lisa-ll', 'LL · Coldspot'],
+    HL: ['pill-lisa-hl', 'HL · Outlier Tinggi'],
+    LH: ['pill-lisa-lh', 'LH · Outlier Rendah'],
+    NS: ['pill-lisa-ns', 'Tidak Signifikan'],
+  };
+  const [cls, lbl] = map[klaster] || ['pill-neutral', 'Belum ada LISA'];
+  return `<span class="pill ${cls}">${lbl}</span>`;
+}
+
+export function renderKelurahanInspector(
+  container,
+  item,
+  swItem,
+  lisaItem,
+  allKelMap,
+  onSendToCalc,
+  onSelectNeighbor,
+  onZoomKel
+) {
+  if (!container || !item) return;
+  const hasData = item.status_data !== 'belum_tersedia';
+  const nbrs = swItem?.tetangga || [];
+
+  const neighborChipsHtml = nbrs.length
+    ? nbrs
+        .map(([nbrKode, distKm, tipo]) => {
+          const nbr = allKelMap?.get(nbrKode);
+          const nm = nbr ? nbr.nama_kel : nbrKode;
+          return `<button type="button" class="neighbor-chip" data-jump-kel="${nbrKode}" title="Lompat ke Kel. ${nm} (${tipo === 'q' ? 'Queen' : 'k-NN'})">
+            <span>${nm}</span>
+            <span class="mono">${distKm.toFixed(1)} km</span>
+          </button>`;
+        })
+        .join('')
+    : '<span class="na-text">Tidak ada tetangga tercatat.</span>';
+
+  const spatialBlockHtml = swItem
+    ? `<div class="neighbor-block">
+        <div class="neighbor-title">
+          <span>Profil Spasial (${swItem.tipe_bobot === 'queen' ? 'Queen' : 'k-NN Pulau'})</span>
+          ${lisaItem ? lisaPill(lisaItem.klaster) : `<span class="mono">${swItem.luas_km2.toFixed(2)} km²</span>`}
+        </div>
+        <div class="stat-ledger">
+          <div class="stat-cell">
+            <div class="stat-label">Jarak ke SCBD</div>
+            <div class="stat-val">${swItem.jarak_scbd_km.toFixed(2).replace('.', ',')} km</div>
+            <div class="stat-sub">Monas: ${swItem.jarak_monas_km.toFixed(2).replace('.', ',')} km</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">${lisaItem ? 'Vs Tetangga' : 'Tetangga Langsung'}</div>
+            <div class="stat-val">${
+              lisaItem && lisaItem.selisihTetanggaPct !== null
+                ? fmtPct(lisaItem.selisihTetanggaPct, 1, true)
+                : `${swItem.n_tetangga} kel.`
+            }</div>
+            <div class="stat-sub">${
+              lisaItem
+                ? `Lag: ${fmtRpCompact(lisaItem.lagHargaM2)}/m²`
+                : `Luas ${swItem.luas_km2.toFixed(2)} km²`
+            }</div>
+          </div>
+        </div>
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">Klik tetangga untuk zoom langsung:</div>
+        <div class="neighbor-chips">${neighborChipsHtml}</div>
+      </div>`
+    : '';
+
   container.innerHTML = `
     <div class="card-header" style="margin-bottom:0;">
       <div class="card-title-group">
-        <span class="pill pill-neutral" style="width:fit-content;">${region.tipe}</span>
-        <h2 class="card-title" style="font-size:1.35rem;margin-top:4px;">${region.nama}</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span class="pill pill-neutral mono">${item.kode_kel}</span>
+          <span style="font-size:0.72rem;color:var(--text-muted);">${item.nama_kota}</span>
+        </div>
+        <h2 class="card-title" style="font-size:1.35rem;margin-top:4px;">Kel. ${item.nama_kel}</h2>
+        <p class="card-subtitle">Kecamatan ${item.nama_kec}</p>
       </div>
-      ${reliabilityPill(region.peringkat_keandalan)}
+      ${reliabilityPill(item.peringkat_keandalan)}
     </div>
 
-    <div class="inspector-stat-grid">
-      <div class="mini-stat">
-        <div class="mini-stat-label">Median Harga / m²</div>
-        <div class="mini-stat-val">${region.median_harga_m2_idr ? fmtRpCompact(region.median_harga_m2_idr) : 'Belum ada'}</div>
-        <div class="mini-stat-sub">n listing = ${region.n_listing}</div>
+    <div class="stat-ledger">
+      <div class="stat-cell">
+        <div class="stat-label">Median Harga / m²</div>
+        <div class="stat-val">${item.median_harga_m2_idr ? fmtRpCompact(item.median_harga_m2_idr) : 'Belum ada'}</div>
+        <div class="stat-sub">n listing = ${item.n_listing}</div>
       </div>
-      <div class="mini-stat">
-        <div class="mini-stat-label">Median Sewa / thn</div>
-        <div class="mini-stat-val">${region.median_sewa_tahunan_idr ? fmtRpCompact(region.median_sewa_tahunan_idr) : 'Belum ada'}</div>
-        <div class="mini-stat-sub">n sewa = ${region.n_sewa}</div>
+      <div class="stat-cell">
+        <div class="stat-label">Median Sewa / thn</div>
+        <div class="stat-val">${item.median_sewa_tahunan_idr ? fmtRpCompact(item.median_sewa_tahunan_idr) : 'Belum ada'}</div>
+        <div class="stat-sub">n sewa = ${item.n_sewa}</div>
       </div>
-      <div class="mini-stat">
-        <div class="mini-stat-label">Gross Rental Yield</div>
-        <div class="mini-stat-val">${region.gross_yield_pct !== null ? fmtPct(region.gross_yield_pct, 2) : 'Belum ada'}</div>
-        <div class="mini-stat-sub">Estimasi sewa/harga</div>
+      <div class="stat-cell">
+        <div class="stat-label">Gross Rental Yield</div>
+        <div class="stat-val">${item.gross_yield_pct !== null ? fmtPct(item.gross_yield_pct, 2) : 'Belum ada'}</div>
+        <div class="stat-sub">Estimasi sewa/harga</div>
       </div>
-      <div class="mini-stat">
-        <div class="mini-stat-label">NJOP Bumi (Resmi)</div>
-        <div class="mini-stat-val">${region.njop_bumi_max_m2_idr ? fmtRpCompact(region.njop_bumi_max_m2_idr) : 'Belum ada'}</div>
-        <div class="mini-stat-sub">${region.tahun_njop ? `Tahun ${region.tahun_njop}` : 'Data terbuka kosong'}</div>
+      <div class="stat-cell">
+        <div class="stat-label">NJOP Bumi (Resmi)</div>
+        <div class="stat-val">${item.njop_bumi_max_m2_idr ? fmtRpCompact(item.njop_bumi_max_m2_idr) : 'Belum ada'}</div>
+        <div class="stat-sub">${item.tahun_njop ? `Tahun ${item.tahun_njop}` : 'Data terbuka kosong'}</div>
       </div>
     </div>
 
-    <p class="card-subtitle" style="font-size:0.82rem;line-height:1.5;">
+    ${spatialBlockHtml}
+
+    <p class="card-subtitle" style="font-size:0.8rem;line-height:1.45;">
       ${hasData
-        ? `${region.catatan_sumber} Pembaruan terbaru: ${region.tanggal_update_terbaru}.`
-        : `Data harga transaksi, sewa, dan NJOP untuk <strong>${region.nama}</strong> belum tersedia secara terbuka. Anda tetap dapat mensimulasikan properti di wilayah ini menggunakan input Anda sendiri pada Kalkulator ROI.`}
+        ? `Dihitung dari sampel sah (${item.status_data === 'tersedia_csv_lokal_browser' ? 'CSV lokal di browser' : 'data/user/'}, pembaruan: ${item.tanggal_update_terbaru}).`
+        : `Data harga transaksi, sewa, dan NJOP untuk <strong>Kel. ${item.nama_kel}</strong> belum tersedia secara terbuka. Anda tetap dapat mensimulasikan properti di kelurahan ini pada Kalkulator ROI.`}
     </p>
 
     <div style="margin-top:auto;display:flex;flex-wrap:wrap;gap:8px;">
-      <button type="button" class="btn btn-primary" id="btn-send-region-calc">
-        ${iconSvg('calculator', 14)}
-        <span>Simulasikan di Kalkulator ROI</span>
+      <button type="button" class="btn btn-sm" id="btn-zoom-kel">
+        ${iconSvg('crosshair', 13)}
+        <span>Zoom Detail</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-send-kel-calc">
+        ${iconSvg('calculator', 13)}
+        <span>Hitung ROI</span>
       </button>
     </div>`;
 
-  container.querySelector('#btn-send-region-calc')?.addEventListener('click', () => onSendToCalc?.(region.id));
+  container.querySelector('#btn-zoom-kel')?.addEventListener('click', () => onZoomKel?.(item));
+  container.querySelector('#btn-send-kel-calc')?.addEventListener('click', () => onSendToCalc?.(item));
+  container.querySelectorAll('[data-jump-kel]').forEach((btn) => {
+    btn.addEventListener('click', () => onSelectNeighbor?.(btn.dataset.jumpKel));
+  });
 }
 
-export function renderRegionsTable(tbody, regions, selectedId, onSelect) {
-  tbody.innerHTML = regions
-    .map((w) => {
-      const nTot = w.n_listing + w.n_sewa + w.n_njop;
-      const njopStr =
-        w.njop_bumi_min_m2_idr && w.njop_bumi_max_m2_idr
-          ? `${fmtRpCompact(w.njop_bumi_min_m2_idr)}–${fmtRpCompact(w.njop_bumi_max_m2_idr)}`
-          : '<span class="na-text">Data belum tersedia</span>';
+export function renderSpatialKpis(container, spatialAnalysis, spatialWeights) {
+  if (!container) return;
+  const topo = spatialWeights?.ringkasan_topologi;
+  const isActive = spatialAnalysis?.status === 'aktif';
+  const gm = spatialAnalysis?.globalMoran;
+  const rel = spatialAnalysis?.relationships;
+  const lc = spatialAnalysis?.lisaCounts || { HH: 0, LL: 0, HL: 0, LH: 0, NS: 0 };
+
+  const cards = isActive
+    ? [
+        {
+          label: "Global Moran's I",
+          value: gm.I.toFixed(3).replace('.', ','),
+          context: `p = ${gm.pValue.toFixed(4)} · z = ${gm.zScore.toFixed(2)}`,
+          sub: gm.kategori,
+          accent: true,
+        },
+        {
+          label: 'Klaster LISA Signifikan (α=5%)',
+          value: `${lc.HH + lc.LL + lc.HL + lc.LH}`,
+          context: `HH ${lc.HH} · LL ${lc.LL} · HL ${lc.HL} · LH ${lc.LH}`,
+          sub: `${spatialAnalysis.nKelurahanTeramati} kelurahan teramati`,
+        },
+        {
+          label: 'Korelasi Jarak SCBD–Harga',
+          value: rel?.olsDistance ? rel.olsDistance.r.toFixed(3).replace('.', ',') : '—',
+          context: rel?.olsDistance ? `Slope: ${rel.olsDistance.slope.toFixed(2)} Rp jt/km · R² ${(rel.olsDistance.r2 * 100).toFixed(1)}%` : '—',
+          sub: 'Regresi OLS sederhana',
+        },
+        {
+          label: 'Efek Tetangga (ΔR²) & Kota',
+          value: rel?.deltaR2Spasial !== null ? `+${(rel.deltaR2Spasial * 100).toFixed(1)} pp` : '—',
+          context: rel?.eta2Kota !== null ? `Eta² 6 Kota: ${(rel.eta2Kota * 100).toFixed(1)}%` : '—',
+          sub: spatialAnalysis.usedSparseFallbackCount > 0
+            ? `${spatialAnalysis.usedSparseFallbackCount} kel. pakai k-NN fallback`
+            : 'Murni bobot Queen/k-NN',
+        },
+      ]
+    : [
+        {
+          label: "Global Moran's I",
+          value: 'Menunggu CSV',
+          context: `Terisi ${spatialAnalysis?.nKelurahanTeramati ?? 0} / min. 8 kelurahan`,
+          sub: 'Unggah CSV harga lokal untuk uji 999 permutasi',
+          accent: false,
+        },
+        {
+          label: 'Topologi Bobot Queen',
+          value: `${topo?.kelurahan_queen ?? 261} / 267`,
+          context: `Fallback k-NN: ${topo?.kelurahan_knn_fallback ?? 6} kel. (Kep. Seribu)`,
+          sub: `Rata-rata ${String(topo?.rata_rata_tetangga ?? 5.82).replace('.', ',')} tetangga/kel.`,
+          accent: true,
+        },
+        {
+          label: 'Median Jarak ke SCBD',
+          value: `${String(topo?.median_jarak_scbd_km ?? 0).replace('.', ',')} km`,
+          context: 'Titik acuan: Sudirman–SCBD & Monas',
+          sub: 'Dihitung dengan jarak Haversine nyata',
+        },
+        {
+          label: 'Rentang Derajat Tetangga',
+          value: `${topo?.min_tetangga ?? 2} – ${topo?.maks_tetangga ?? 11}`,
+          context: 'Min–maks kelurahan bersebelahan',
+          sub: '100% dari batas MIT cahyadsn',
+        },
+      ];
+
+  container.innerHTML = cards
+    .map(
+      (c) => `
+      <div class="kpi-cell${c.accent ? ' kpi-cell--accent' : ''}">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-value" style="font-size:1.3rem;">${c.value}</div>
+        <div class="kpi-context">${c.context}</div>
+        <div class="kpi-source">${c.sub}</div>
+      </div>`
+    )
+    .join('');
+}
+
+export function updateMapLegend(container, metricKey, hasLisaData = false) {
+  if (!container) return;
+  if (metricKey === 'lisa') {
+    container.innerHTML = [
+      ['--lisa-hh', 'HH Hotspot'],
+      ['--lisa-ll', 'LL Coldspot'],
+      ['--lisa-hl', 'HL Outlier'],
+      ['--lisa-lh', 'LH Outlier'],
+      ['--lisa-ns', hasLisaData ? 'Tidak Signifikan' : 'Belum ada CSV (min 8)'],
+    ]
+      .map(([v, l]) => `<span class="legend-swatch"><i style="background: var(${v})"></i>${l}</span>`)
+      .join('');
+    return;
+  }
+  if (metricKey === 'jarak_cbd') {
+    container.innerHTML = `
+      <span class="legend-swatch"><i style="background: #F88A01"></i>Dekat SCBD</span>
+      <span class="legend-swatch"><i style="background: #7D77DE"></i>Sedang</span>
+      <span class="legend-swatch"><i style="background: #013375"></i>Jauh</span>`;
+    return;
+  }
+  if (metricKey === 'tetangga') {
+    container.innerHTML = `
+      <span class="legend-swatch"><i style="background: #013375"></i>2–4</span>
+      <span class="legend-swatch"><i style="background: #7D77DE"></i>5–7</span>
+      <span class="legend-swatch"><i style="background: #D3F4FF"></i>8–11 tetangga</span>`;
+    return;
+  }
+  container.innerHTML = `
+    <span class="legend-swatch"><i style="background: #D3F4FF"></i>Batas DKI</span>
+    <span class="legend-swatch"><i style="background: #F88A01"></i>Fokus &amp; Busur W</span>
+    <span class="legend-swatch"><i style="background: #020D1D"></i>Luar DKI diredupkan</span>`;
+}
+
+export function renderKelurahanTable({
+  thead,
+  tbody,
+  paginationEl,
+  mode,
+  regionMetrics,
+  selectedKodeKel,
+  kotaFilter,
+  kecFilter,
+  searchQuery,
+  page,
+  pageSize = 15,
+  onSelectKel,
+  onSelectKota,
+  onPageChange,
+}) {
+  if (mode === 'kota') {
+    thead.innerHTML = `
+      <tr>
+        <th>Kota / Kabupaten</th>
+        <th>Kelurahan Terisi</th>
+        <th class="is-num">Median Harga / m²</th>
+        <th class="is-num">Median Sewa / thn</th>
+        <th class="is-num">Gross Yield</th>
+        <th class="is-num">Sampel (n)</th>
+        <th>Keandalan</th>
+      </tr>`;
+    tbody.innerHTML = regionMetrics.kota
+      .map((w) => {
+        const nTot = w.n_listing + w.n_sewa + w.n_njop;
+        return `
+          <tr data-row-kota="${w.id}" style="cursor:pointer;">
+            <td><strong>${w.nama}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${w.tipe}</div></td>
+            <td class="mono" style="font-size:0.78rem;">${w.kelurahan_terisi} / ${w.jumlah_kelurahan} kel.</td>
+            <td class="is-num">${w.median_harga_m2_idr ? fmtRpCompact(w.median_harga_m2_idr) : '<span class="na-text">Belum tersedia</span>'}</td>
+            <td class="is-num">${w.median_sewa_tahunan_idr ? fmtRpCompact(w.median_sewa_tahunan_idr) : '<span class="na-text">Belum tersedia</span>'}</td>
+            <td class="is-num">${w.gross_yield_pct !== null ? fmtPct(w.gross_yield_pct, 2) : '<span class="na-text">—</span>'}</td>
+            <td class="is-num">${nTot}</td>
+            <td>${reliabilityPill(w.peringkat_keandalan)}</td>
+          </tr>`;
+      })
+      .join('');
+    tbody.querySelectorAll('[data-row-kota]').forEach((tr) => {
+      tr.addEventListener('click', () => onSelectKota?.(tr.dataset.rowKota));
+    });
+    paginationEl.innerHTML = `<span>Menampilkan 6 kota/kabupaten administrasi (total 267 kelurahan).</span>`;
+    return;
+  }
+
+  // Mode Per Kelurahan (267, filter + paginasi)
+  const q = (searchQuery || '').trim().toLowerCase();
+  const filtered = regionMetrics.kelurahan.filter((k) => {
+    if (kotaFilter !== 'all' && k.wilayah_id !== kotaFilter) return false;
+    if (kecFilter !== 'all' && k.kode_kec !== kecFilter) return false;
+    if (q) {
+      return (
+        k.nama_kel.toLowerCase().includes(q) ||
+        k.nama_kec.toLowerCase().includes(q) ||
+        k.kode_kel.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const curPage = Math.min(Math.max(1, page), totalPages);
+  const start = (curPage - 1) * pageSize;
+  const slice = filtered.slice(start, start + pageSize);
+
+  thead.innerHTML = `
+    <tr>
+      <th>Kode</th>
+      <th>Kelurahan</th>
+      <th>Kecamatan</th>
+      <th>Kota</th>
+      <th class="is-num">Harga / m²</th>
+      <th class="is-num">Gross Yield</th>
+      <th class="is-num">n</th>
+      <th>Keandalan</th>
+    </tr>`;
+
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">Tidak ada kelurahan yang cocok dengan filter pencarian.</td></tr>`;
+    paginationEl.innerHTML = `<span>0 hasil</span>`;
+    return;
+  }
+
+  tbody.innerHTML = slice
+    .map((k) => {
+      const nTot = k.n_listing + k.n_sewa + k.n_njop;
       return `
-        <tr data-row-region="${w.id}" class="${w.id === selectedId ? 'is-selected' : ''}" style="cursor:pointer;">
-          <td><strong>${w.nama}</strong></td>
-          <td><span style="color:var(--text-secondary);font-size:0.8rem;">${w.tipe}</span></td>
-          <td class="is-num">${w.median_harga_m2_idr ? fmtRpCompact(w.median_harga_m2_idr) : '<span class="na-text">Belum tersedia</span>'}</td>
-          <td class="is-num">${w.median_sewa_tahunan_idr ? fmtRpCompact(w.median_sewa_tahunan_idr) : '<span class="na-text">Belum tersedia</span>'}</td>
-          <td class="is-num">${w.gross_yield_pct !== null ? fmtPct(w.gross_yield_pct, 2) : '<span class="na-text">—</span>'}</td>
-          <td class="is-num">${njopStr}</td>
+        <tr data-row-kel="${k.kode_kel}" class="${k.kode_kel === selectedKodeKel ? 'is-selected' : ''}" style="cursor:pointer;">
+          <td class="mono" style="font-size:0.74rem;color:var(--text-muted);">${k.kode_kel}</td>
+          <td><strong>${k.nama_kel}</strong></td>
+          <td style="font-size:0.82rem;color:var(--text-secondary);">${k.nama_kec}</td>
+          <td style="font-size:0.8rem;color:var(--text-muted);">${k.nama_kota}</td>
+          <td class="is-num">${k.median_harga_m2_idr ? fmtRpCompact(k.median_harga_m2_idr) : '<span class="na-text">Belum tersedia</span>'}</td>
+          <td class="is-num">${k.gross_yield_pct !== null ? fmtPct(k.gross_yield_pct, 2) : '<span class="na-text">—</span>'}</td>
           <td class="is-num">${nTot}</td>
-          <td>${reliabilityPill(w.peringkat_keandalan)}</td>
+          <td>${reliabilityPill(k.peringkat_keandalan)}</td>
         </tr>`;
     })
     .join('');
 
-  tbody.querySelectorAll('[data-row-region]').forEach((tr) => {
-    tr.addEventListener('click', () => onSelect?.(tr.dataset.rowRegion));
+  tbody.querySelectorAll('[data-row-kel]').forEach((tr) => {
+    tr.addEventListener('click', () => onSelectKel?.(tr.dataset.rowKel));
   });
+
+  paginationEl.innerHTML = `
+    <span>Menampilkan <strong>${start + 1}–${Math.min(start + pageSize, filtered.length)}</strong> dari <strong>${filtered.length}</strong> kelurahan</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" class="btn btn-sm" data-pg="prev" ${curPage <= 1 ? 'disabled' : ''}>Sebelumnya</button>
+      <span class="mono" style="font-size:0.76rem;padding:0 4px;">${curPage} / ${totalPages}</span>
+      <button type="button" class="btn btn-sm" data-pg="next" ${curPage >= totalPages ? 'disabled' : ''}>Berikutnya</button>
+    </div>`;
+
+  paginationEl.querySelector('[data-pg="prev"]')?.addEventListener('click', () => onPageChange?.(curPage - 1));
+  paginationEl.querySelector('[data-pg="next"]')?.addEventListener('click', () => onPageChange?.(curPage + 1));
 }
 
 export function renderCalcKpis(container, roiRes, mcRes) {
@@ -230,7 +533,7 @@ export function renderCalcKpis(container, roiRes, mcRes) {
   container.innerHTML = cards
     .map(
       (c) => `
-      <div class="kpi-card${c.accent ? ' kpi-card--accent' : ''}">
+      <div class="kpi-cell${c.accent ? ' kpi-cell--accent' : ''}">
         <div class="kpi-top">
           <span class="kpi-label">${c.label}</span>
           <button type="button" class="info-tip" aria-label="Jelaskan ${c.label}">
@@ -238,7 +541,7 @@ export function renderCalcKpis(container, roiRes, mcRes) {
             <span class="info-tip-popover" role="tooltip">${c.tip}</span>
           </button>
         </div>
-        <div class="kpi-value" style="font-size:1.45rem;">${c.value}</div>
+        <div class="kpi-value" style="font-size:1.38rem;">${c.value}</div>
         <div class="kpi-context">${c.context}</div>
       </div>`
     )
@@ -265,7 +568,7 @@ export function renderCostBreakdown(container, roiRes, inputs) {
   container.innerHTML = rows.map(([k, v]) => `<div class="cost-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
 }
 
-export function renderTrustTables(market, benchmarks, regionMetrics, geojson, taxCfg) {
+export function renderTrustTables(market, benchmarks, regionMetrics, kelGeojson, kotaGeojson, taxCfg, spatialWeights = null) {
   const bm = benchmarks;
   const sources = [
     {
@@ -277,12 +580,30 @@ export function renderTrustTables(market, benchmarks, regionMetrics, geojson, ta
       limit: market.metadata.keterbatasan,
     },
     {
+      nama: 'cahyadsn/wilayah_boundaries (MIT License)',
+      periode: kelGeojson.metadata.periode,
+      cakupan: '267 kelurahan, 44 kecamatan, 6 kota DKI',
+      akses: kelGeojson.metadata.tanggal_pengambilan,
+      status: '<span class="pill pill-high">MIT Terbuka</span>',
+      limit: kelGeojson.metadata.keterbatasan,
+    },
+    ...(spatialWeights
+      ? [{
+          nama: 'Matriks Bobot Spasial DKI (Queen + k-NN)',
+          periode: spatialWeights.metadata.periode,
+          cakupan: `${spatialWeights.ringkasan_topologi.kelurahan_queen} Queen + ${spatialWeights.ringkasan_topologi.kelurahan_knn_fallback} k-NN`,
+          akses: spatialWeights.metadata.tanggal_pengambilan,
+          status: '<span class="pill pill-high">Turunan MIT</span>',
+          limit: spatialWeights.metadata.keterbatasan,
+        }]
+      : []),
+    {
       nama: 'geoBoundaries IDN ADM2 (CC BY 3.0 IGO)',
-      periode: geojson.metadata.periode,
-      cakupan: '6 wilayah administrasi DKI Jakarta',
-      akses: geojson.metadata.tanggal_pengambilan,
-      status: '<span class="pill pill-high">Terbuka</span>',
-      limit: geojson.metadata.keterbatasan,
+      periode: kotaGeojson.metadata.periode,
+      cakupan: 'Overlay batas 6 kota/kabupaten DKI',
+      akses: kotaGeojson.metadata.tanggal_pengambilan,
+      status: '<span class="pill pill-high">CC BY 3.0</span>',
+      limit: kotaGeojson.metadata.keterbatasan,
     },
     {
       nama: 'LPS — Tingkat Bunga Penjaminan Deposito',
@@ -321,9 +642,9 @@ export function renderTrustTables(market, benchmarks, regionMetrics, geojson, ta
       limit: 'Tidak tersedia feed API terbuka stabil; dapat diubah langsung di Kalkulator ROI.',
     },
     {
-      nama: 'Harga Transaksi, Sewa & NJOP per Kecamatan',
+      nama: 'Harga Transaksi, Sewa & NJOP per Kelurahan',
       periode: regionMetrics.metadata.periode,
-      cakupan: '6 wilayah DKI Jakarta',
+      cakupan: '267 kelurahan DKI Jakarta',
       akses: regionMetrics.metadata.tanggal_pengambilan,
       status: regionMetrics.ringkasan_validasi.total_sampel_valid > 0
         ? '<span class="pill pill-mid">CSV Pengguna</span>'
@@ -353,16 +674,16 @@ export function renderTrustTables(market, benchmarks, regionMetrics, geojson, ta
       n: `${market.seri_jabodebek_banten.length} triwulan`,
       tgl: market.metadata.tanggal_pengambilan,
       tier: 'Sedang',
-      note: 'Resmi & terverifikasi, namun mencakup Jabodebek-Banten (bukan DKI terpisah / sekunder).',
+      note: 'Resmi & terverifikasi, namun mencakup Jabodebek-Banten (bukan per kelurahan / sekunder).',
     },
-    ...regionMetrics.wilayah.map((w) => ({
+    ...regionMetrics.kota.map((w) => ({
       label: w.nama,
-      jenis: 'Listing / Sewa / NJOP Wilayah',
+      jenis: `Rollup ${w.kelurahan_terisi}/${w.jumlah_kelurahan} kelurahan terisi`,
       n: `${w.n_listing + w.n_sewa + w.n_njop} baris`,
       tgl: w.tanggal_update_terbaru || '—',
       tier: w.peringkat_keandalan,
       note: w.status_data === 'belum_tersedia'
-        ? 'Belum ada sampel CSV pengguna; isi template di data/templates/.'
+        ? 'Belum ada sampel CSV pengguna; isi kode_kel di data/templates/.'
         : 'Berasal dari sampel sah pengguna (harga penawaran, bukan transaksi final).',
     })),
   ];
@@ -410,6 +731,9 @@ export function renderTrustTables(market, benchmarks, regionMetrics, geojson, ta
 export function exportCalcCsv(inputs, roiRes, mcRes, assets) {
   const lines = [
     'metrik,nilai',
+    `kode_kel,${inputs.kodeKel || ''}`,
+    `kelurahan,"${inputs.namaKel || ''}"`,
+    `kecamatan,"${inputs.namaKec || ''}"`,
     `wilayah,${inputs.wilayah}`,
     `jenis_properti,${inputs.jenisProperti}`,
     `harga_beli_idr,${inputs.hargaBeli}`,

@@ -10,12 +10,12 @@
 
 ## Ringkasan Proyek
 
-**Jakarta Asset ROI** (dikoreksi dari *"Jakarta Assets ROI"* karena dalam bahasa Inggris, *noun adjunct* sebelum *ROI* lazim berbentuk tunggal: **Asset**) adalah observatorium web statis berbahasa Indonesia untuk membantu investor individu mengevaluasi properti residensial di **6 wilayah administrasi Provinsi DKI Jakarta** secara jujur, transparan, dan bebas data tiruan.
+**Jakarta Asset ROI** (dikoreksi dari *"Jakarta Assets ROI"* karena dalam bahasa Inggris, *noun adjunct* sebelum *ROI* lazim berbentuk tunggal: **Asset**) adalah observatorium web statis berbahasa Indonesia untuk membantu investor individu mengevaluasi properti residensial pada skala **267 kelurahan, 44 kecamatan, dan 6 kota/kabupaten administrasi Provinsi DKI Jakarta** secara jujur, transparan, dan bebas data tiruan.
 
-- **`01 Ringkasan`** — Kondisi pasar primer resmi Bank Indonesia (SHPR TW II 2026), 4 KPI bersumber + tanggal akses, peta choropleth 6 wilayah DKI Jakarta, grafik tren IHPR (`Jabodebek-Banten` vs Nasional per tipe rumah), serta skema pembelian & hambatan penjualan.
-- **`02 Kinerja Wilayah`** — Peta choropleth interaktif 6 wilayah (5 kota administrasi daratan + Kepulauan Seribu dalam inset utara), inspector detail, tabel perbandingan wilayah jujur (*"Data belum tersedia"* bila CSV pengguna kosong), dan konteks spasial 18 kota SHPR BI.
-- **`03 Kalkulator ROI`** — Input lengkap (harga, jenis, wilayah, luas, status BPHTB, rasio NJOP, skema Tunai/KPR, sewa opsional, vacancy, IPL, periode, pertumbuhan harga, inflasi, komisi jual, volatilitas), konfigurasi pajak dari `docs/config/tax.json`, **peringatan asumsi ekstrem**, output ROI Total, IRR, ROI Riil, Gross/Net Yield, Cash-on-Cash, titik impas, **simulasi Monte Carlo 2.000 iterasi (P10/P50/P90)**, dan perbandingan vs Deposito, SBN, Emas, & IHSG (semua tingkat pembanding dapat diedit).
-- **`04 Kepercayaan Data & Model`** — Tabel sumber lengkap, peringkat keandalan (`Tinggi/Sedang/Rendah`) per wilayah/metrik, disclaimer tegas (**bukan nasihat keuangan**), serta accordion teknis berisi `config/tax.json`, rumus keuangan, dan panduan pengisian template CSV.
+- **`01 Ringkasan`** — Antarmuka **Night City Glass** dengan latar kota malam (`night-city-bg.js`), 4 KPI bersumber + efek kartu glassy-3D, **peta satelit interaktif Leaflet 1.9.4** (Esri World Imagery + label jalan, zoom s.d. level 19 / detail bangunan per kelurahan), serta grafik glassy-3D terpadu (`Tren IHPR` / `Skema & Hambatan BI`).
+- **`02 Spasial & Peta`** — Peta satelit **267 kelurahan** dengan toggle **`Satelit / Malam`**, *fly-to-zoom* penuh per kelurahan, busur penghubung tetangga langsung (`Queen`/`k-NN`), inspector kelurahan dengan tombol `Zoom Detail` & chip lompatan tetangga, serta **ruang kerja terpadu 3 sub-tab** (`Autokorelasi & Moran` dengan impor CSV lokal, `Direktori 267 Kelurahan`, dan `18 Kota BI`).
+- **`03 Kalkulator ROI`** — Dropdown lokasi berjenjang (**Kota → Kecamatan → Kelurahan**), input lengkap, konfigurasi pajak dari `docs/config/tax.json`, **peringatan asumsi ekstrem**, output ROI Total, IRR, ROI Riil, Gross/Net Yield, Cash-on-Cash, titik impas, **simulasi Monte Carlo 2.000 iterasi (P10/P50/P90)**, perbandingan vs Deposito, SBN, Emas, & IHSG, serta ekspor CSV menyertakan `kode_kel`.
+- **`04 Kepercayaan Data & Model`** — Tabel sumber lengkap (termasuk atribusi MIT `cahyadsn/wilayah_boundaries`), peringkat keandalan (`Tinggi/Sedang/Rendah`) per wilayah/metrik, disclaimer tegas (**bukan nasihat keuangan**), serta accordion teknis berisi `config/tax.json`, rumus keuangan, dan panduan pengisian template CSV per kelurahan.
 
 ---
 
@@ -24,7 +24,9 @@
 | Sumber Data | Cakupan | Periode | Tanggal Akses | Keterbatasan |
 | :--- | :--- | :--- | :--- | :--- |
 | **Bank Indonesia — SHPR TW II 2026 (PDF resmi 6 hal.)** | Nasional (18 kota) & agregat `Jabodebek-Banten` | `2021-Q1 – 2026-Q2` (Nas) / `2022-Q1 – 2026-Q2` (Jab) | `2026-12-25` | Hanya harga **pasar primer** (developer); Jakarta digabung dalam Jabodebek-Banten (bukan per kota/kecamatan). |
-| **geoBoundaries IDN ADM2** (`CC BY 3.0 IGO`) | 6 wilayah administrasi DKI Jakarta | Representasi `2020` | `2026-12-25` | Tingkat Kota/Kabupaten Administrasi (ADM2), bukan kecamatan. |
+| **cahyadsn/wilayah_boundaries** (`MIT License`) | **267 kelurahan, 44 kecamatan, 6 kota DKI** | Kepmendagri No. 300.2.2-2430 Tahun 2025 | `2026-12-25` | Batas digital administratif untuk visualisasi makro, bukan kadastral BPN. |
+| **Matriks Bobot Spasial DKI (`spatial_weights_jakarta.json`)** | 261 Queen contiguity + 6 k-NN (`Kep. Seribu`) | Turunan batas `2025–2026` | `2026-12-25` | Berbasis geometri poligon 4 desimal; tidak berisi data harga karangan. |
+| **geoBoundaries IDN ADM2** (`CC BY 3.0 IGO`) | Overlay batas 6 kota/kabupaten DKI | Representasi `2020` | `2026-12-25` | Lapisan orientasi batas kota di atas peta kelurahan. |
 | **LPS — Tingkat Bunga Penjaminan** | Deposito Bank Umum IDR (`4,25%`) | `1 Des 2026 – 31 Jan 2027` | `2026-12-25` | Batas atas penjaminan; bunga aktual bank bervariasi. |
 | **Yahoo Finance — IHSG (`^JKSE`)** | Nasional (BEI), 61 bln | `2021-12 – 2026-12` | `2026-12-25` | Tidak mencakup dividen (*price index*); kinerja historis bukan jaminan. |
 | **Yahoo Finance — Emas Spot (`GC=F × IDR=X`)** | Global dalam IDR/gram, 47 bln cocok | `2022-01 – 2026-12` | `2026-12-25` | Belum mencakup spread beli–jual emas fisik ritel. |
@@ -48,13 +50,17 @@ Rscript data-pipeline/run_all.R
 # 2. Uji validitas schema & aturan kejujuran data (testthat)
 Rscript -e "testthat::test_file('data-pipeline/tests/test_pipeline.R')"
 
-# 3. Uji mesin kalkulator ROI, KPR, pajak DKI, & simulasi Monte Carlo
+# 3. Uji mesin kalkulator ROI, KPR, pajak DKI, Monte Carlo & statistik spasial
 node --test tests/test_roi_engine.mjs
+node --test tests/test_spatial_stats.mjs
 
-# 4. (Opsional) Ekstrak ringkasan PDF SHPR BI terbaru di data-pipeline/raw/bi_shpr/
+# 4. (Opsional) Bangun ulang matriks bobot spasial Queen/k-NN dari GeoJSON kelurahan
+python data-pipeline/build_spatial_weights.py
+
+# 5. (Opsional) Ekstrak ringkasan PDF SHPR BI terbaru di data-pipeline/raw/bi_shpr/
 python data-pipeline/extract_shpr_pdf.py
 
-# 5. Jalankan lokal
+# 6. Jalankan lokal
 python -m http.server 4173 --directory docs
 ```
 

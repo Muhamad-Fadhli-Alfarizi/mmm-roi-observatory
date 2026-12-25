@@ -1,20 +1,38 @@
 /* ==========================================================================
-   1. TOKEN STRUKTURAL & TIPOGRAFI (Theme-Invariant — Ketat di :root)
+   TOKENS — JAKARTA ASSET ROI · CITY LIGHTS DESIGN SYSTEM (3-Layer Tokens)
+   Sumber palet: Lampiran "Timeless Photography City Lights"
+   Layer 1: Primitive  ->  Layer 2: Semantic  ->  Layer 3: Component
    ========================================================================== */
 :root {
-  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-serif-accent: 'Instrument Serif', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  /* ---------- LAYER 1: PRIMITIVE TOKENS (6 Warna Resmi) ---------- */
+  --city-crimson: #D71432;     /* Lampu rem / peringatan / hotspot */
+  --city-amber: #F88A01;       /* Sodium amber jalan tol / sorotan utama */
+  --city-ice: #D3F4FF;         /* Cahaya putih-biru menara kaca / highlight */
+  --city-periwinkle: #7D77DE;  /* Neon indigo kota malam / seri sekunder */
+  --city-cobalt: #013375;      /* Refleksi biru dalam / permukaan kaca */
+  --city-midnight: #020D1D;    /* Langit malam terdalam / kanvas */
 
+  /* Neutral Ink Ramp (diturunkan dari --city-ice & --city-midnight) */
+  --ink-100: #EFF9FF;
+  --ink-300: #A9C7E2;
+  --ink-500: #7294B8;
+  --ink-900: #020D1D;
+
+  /* Tipografi (Visual Design Foundations pairing) */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Skala Modular */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-base: 0.95rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.8rem;
-  --text-hero: clamp(1.85rem, 3.1vw, 2.7rem);
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.625rem;
+  --text-hero: clamp(1.9rem, 2.9vw, 2.55rem);
 
+  /* Grid Spasi 8pt */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -22,153 +40,83 @@
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --space-10: 2.5rem;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 22px;
   --radius-pill: 9999px;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 150ms;
-  --dur-base: 260ms;
+  --dur-base: 240ms;
 
-  --container-max: 1320px;
+  --container-max: 1360px;
   --topbar-h: 56px;
 
-  --z-base: 1;
-  --z-sticky: 20;
-  --z-hud: 30;
-  --z-tooltip: 50;
-}
+  --z-bg: 0;
+  --z-base: 2;
+  --z-sticky: 30;
+  --z-hud: 500;
+  --z-tooltip: 700;
 
-/* ==========================================================================
-   2. DARK THEME — EDITORIAL OBSIDIAN & EMERALD GOLD (Default)
-   ========================================================================== */
-html[data-theme="dark"] {
-  --bg-canvas: #070D0B;
-  --bg-canvas-elevated: #0B1512;
-  --bg-surface: rgba(13, 24, 20, 0.88);
-  --bg-surface-solid: #0D1814;
-  --bg-surface-hover: rgba(19, 35, 29, 0.96);
-  --bg-inset: rgba(5, 10, 8, 0.74);
-  --bg-radial-glow: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(16, 185, 129, 0.13), transparent 70%);
+  /* ---------- LAYER 2: SEMANTIC TOKENS ---------- */
+  --bg-canvas: var(--city-midnight);
+  --bg-glass: linear-gradient(155deg, rgba(1, 51, 117, 0.36), rgba(2, 13, 29, 0.66));
+  --bg-glass-strong: rgba(2, 13, 29, 0.80);
+  --bg-glass-hover: rgba(1, 51, 117, 0.42);
+  --bg-inset: rgba(2, 13, 29, 0.48);
 
-  --border-subtle: rgba(167, 243, 208, 0.10);
-  --border-default: rgba(167, 243, 208, 0.15);
-  --border-strong: rgba(52, 211, 153, 0.36);
-  --specular-top: inset 0 1px 0 rgba(236, 253, 245, 0.06);
+  --border-hairline: rgba(211, 244, 255, 0.12);
+  --border-default: rgba(211, 244, 255, 0.18);
+  --border-strong: rgba(211, 244, 255, 0.42);
+  --specular-top: inset 0 1px 0 rgba(211, 244, 255, 0.16);
 
-  --text-primary: #F2FBF7;
-  --text-secondary: #9BB5AB;
-  --text-muted: #6C877D;
-  --text-inverse: #05110D;
+  --text-primary: var(--ink-100);
+  --text-secondary: var(--ink-300);
+  --text-muted: var(--ink-500);
+  --text-inverse: var(--ink-900);
 
-  --accent-emerald: #34D399;
-  --accent-emerald-dim: rgba(52, 211, 153, 0.14);
-  --accent-gold: #F59E0B;
-  --accent-gold-dim: rgba(245, 158, 11, 0.15);
+  --accent-primary: var(--city-amber);
+  --accent-primary-dim: rgba(248, 138, 1, 0.16);
+  --accent-ice: var(--city-ice);
+  --accent-ice-dim: rgba(211, 244, 255, 0.12);
+  --accent-violet: var(--city-periwinkle);
+  --accent-violet-dim: rgba(125, 119, 222, 0.18);
+  --accent-crimson: var(--city-crimson);
+  --accent-crimson-dim: rgba(215, 20, 50, 0.18);
 
   /* Status Keandalan & Peringatan */
-  --status-high: #34D399;
-  --status-high-bg: rgba(52, 211, 153, 0.14);
-  --status-mid: #38BDF8;
-  --status-mid-bg: rgba(56, 189, 248, 0.14);
-  --status-low: #F59E0B;
-  --status-low-bg: rgba(245, 158, 11, 0.15);
-  --status-danger: #FB7185;
-  --status-danger-bg: rgba(251, 113, 133, 0.14);
+  --status-high: var(--city-ice);
+  --status-high-bg: rgba(211, 244, 255, 0.14);
+  --status-mid: var(--city-periwinkle);
+  --status-mid-bg: rgba(125, 119, 222, 0.18);
+  --status-low: var(--city-amber);
+  --status-low-bg: rgba(248, 138, 1, 0.16);
+  --status-danger: var(--city-crimson);
+  --status-danger-bg: rgba(215, 20, 50, 0.18);
 
-  /* Palet Seri Data Properti & Pembanding Aset */
-  --asset-properti: #34D399;
-  --asset-nasional: #94B0A5;
-  --asset-kecil: #38BDF8;
-  --asset-menengah: #F59E0B;
-  --asset-besar: #C084FC;
-  --asset-deposito: #64748B;
-  --asset-sbn: #38BDF8;
-  --asset-emas: #F59E0B;
-  --asset-ihsg: #FB7185;
+  /* LISA Autokorelasi Spasial */
+  --lisa-hh: var(--city-crimson);
+  --lisa-ll: var(--city-periwinkle);
+  --lisa-hl: var(--city-amber);
+  --lisa-lh: var(--city-ice);
+  --lisa-ns: var(--city-cobalt);
 
-  /* Peta Choropleth DKI Jakarta */
-  --map-bg: #08120E;
-  --map-no-data: #162620;
-  --map-has-data: #10B981;
-  --map-stroke: rgba(167, 243, 208, 0.34);
-  --map-hover: #F59E0B;
-  --map-selected: #34D399;
-  --map-water: rgba(56, 189, 248, 0.06);
+  /* ---------- LAYER 3: COMPONENT TOKENS ---------- */
+  --map-bg: var(--city-midnight);
+  --map-mask-color: rgba(2, 13, 29, 0.66);
+  --map-dki-outline: var(--city-ice);
+  --map-selected: var(--city-amber);
+  --map-neighbor: var(--city-ice);
+  --map-arc: var(--city-amber);
 
-  --chart-grid: rgba(167, 243, 208, 0.08);
-  --chart-tick: #86A297;
-  --chart-tooltip-bg: rgba(7, 15, 12, 0.97);
-  --chart-tooltip-border: rgba(52, 211, 153, 0.30);
+  --chart-grid: rgba(211, 244, 255, 0.09);
+  --chart-tick: #8CB0D1;
+  --chart-tooltip-bg: rgba(2, 13, 29, 0.92);
+  --chart-tooltip-border: rgba(211, 244, 255, 0.30);
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
-  --shadow-hud: 0 8px 28px rgba(0, 0, 0, 0.55);
-}
-
-/* ==========================================================================
-   3. LIGHT THEME — CRISP ALABASTER & FOREST SLATE
-   ========================================================================== */
-html[data-theme="light"] {
-  --bg-canvas: #F6FAF8;
-  --bg-canvas-elevated: #EEF5F2;
-  --bg-surface: #FFFFFF;
-  --bg-surface-solid: #FFFFFF;
-  --bg-surface-hover: #F9FCFB;
-  --bg-inset: #EFF5F2;
-  --bg-radial-glow: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(5, 150, 105, 0.08), transparent 70%);
-
-  --border-subtle: rgba(6, 46, 35, 0.08);
-  --border-default: rgba(6, 46, 35, 0.13);
-  --border-strong: rgba(5, 150, 105, 0.38);
-  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-  --text-primary: #0B221B;
-  --text-secondary: #425E55;
-  --text-muted: #5A746B;
-  --text-inverse: #F6FAF8;
-
-  --accent-emerald: #059669;
-  --accent-emerald-dim: rgba(5, 150, 105, 0.10);
-  --accent-gold: #B45309;
-  --accent-gold-dim: rgba(180, 83, 9, 0.10);
-
-  --status-high: #059669;
-  --status-high-bg: rgba(5, 150, 105, 0.10);
-  --status-mid: #0284C7;
-  --status-mid-bg: rgba(2, 132, 199, 0.10);
-  --status-low: #B45309;
-  --status-low-bg: rgba(180, 83, 9, 0.10);
-  --status-danger: #E11D48;
-  --status-danger-bg: rgba(225, 29, 72, 0.10);
-
-  --asset-properti: #059669;
-  --asset-nasional: #5B736B;
-  --asset-kecil: #0284C7;
-  --asset-menengah: #D97706;
-  --asset-besar: #7C3AED;
-  --asset-deposito: #475569;
-  --asset-sbn: #0284C7;
-  --asset-emas: #B45309;
-  --asset-ihsg: #E11D48;
-
-  --map-bg: #EAF3EF;
-  --map-no-data: #D3E3DC;
-  --map-has-data: #059669;
-  --map-stroke: rgba(11, 34, 27, 0.34);
-  --map-hover: #D97706;
-  --map-selected: #047857;
-  --map-water: rgba(2, 132, 199, 0.08);
-
-  --chart-grid: rgba(6, 46, 35, 0.08);
-  --chart-tick: #4E6B61;
-  --chart-tooltip-bg: rgba(255, 255, 255, 0.98);
-  --chart-tooltip-border: rgba(6, 46, 35, 0.18);
-
-  --shadow-card: 0 1px 2px rgba(6, 46, 35, 0.05), 0 10px 24px -10px rgba(6, 46, 35, 0.08);
-  --shadow-hud: 0 6px 20px rgba(6, 46, 35, 0.10);
+  --shadow-card: 0 2px 6px rgba(2, 13, 29, 0.50),
+                 0 16px 38px -16px rgba(0, 0, 0, 0.72);
+  --shadow-hud: 0 12px 30px rgba(2, 13, 29, 0.78);
 }
