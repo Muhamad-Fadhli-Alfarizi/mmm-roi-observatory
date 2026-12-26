@@ -17,9 +17,9 @@
   <meta name="twitter:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
   <meta name="twitter:image" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/og-image.svg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%232A3858' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/tokens.css?v=10" />
-  <link rel="stylesheet" href="css/base.css?v=10" />
-  <link rel="stylesheet" href="css/components.css?v=10" />
+  <link rel="stylesheet" href="css/tokens.css?v=11" />
+  <link rel="stylesheet" href="css/base.css?v=11" />
+  <link rel="stylesheet" href="css/components.css?v=11" />
 </head>
 <body>
   <a href="#side-panel" class="skip-link">Loncat ke panel data</a>
@@ -75,6 +75,7 @@
             <button type="button" class="seg-btn" data-metric="yield">Yield</button>
             <button type="button" class="seg-btn" data-metric="growth">Pertumbuhan</button>
             <button type="button" class="seg-btn" data-metric="roi">ROI</button>
+            <button type="button" class="seg-btn" data-metric="transit">Transit</button>
             <button type="button" class="seg-btn" data-metric="lisa" id="btn-metric-lisa" hidden>LISA</button>
           </div>
           <div class="onboard-pill" id="onboard-pill" role="status" hidden>
@@ -98,9 +99,9 @@
         <div class="map-ctrl-bl" id="map-legend"></div>
 
         <div class="map-ctrl-br">
-          <button type="button" class="map-btn is-active" id="btn-toggle-transit" aria-pressed="true" title="Tampilkan/sembunyikan jalur MRT/LRT &amp; tol (OSM ODbL)">
+          <button type="button" class="map-btn is-active" id="btn-toggle-transit" aria-pressed="true" title="Tampilkan/sembunyikan jalur &amp; stasiun MRT/LRT/KRL + tol (OSM ODbL)">
             <span data-icon="route" data-icon-size="13"></span>
-            <span class="map-btn-label">Transit</span>
+            <span class="map-btn-label">Jalur</span>
           </button>
           <button type="button" class="map-btn" id="btn-kep-seribu" title="Kepulauan Seribu">
             <span>Kep. Seribu</span>
@@ -157,6 +158,9 @@
                 <div class="svg-chart" id="calc-mc-chart"></div>
                 <div id="calc-warnings"></div>
                 <div class="calc-result-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-save-a" title="Simpan hasil saat ini sebagai Skenario A untuk dibandingkan">
+                    <span>Simpan sbg A</span>
+                  </button>
                   <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-copy" title="Salin teks ringkasan hasil &amp; asumsi">
                     <span data-icon="copy" data-icon-size="12"></span><span>Salin ringkasan</span>
                   </button>
@@ -165,6 +169,11 @@
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div class="panel-sec" id="calc-decision-sec" style="padding:10px 16px;display:flex;flex-direction:column;gap:8px;">
+              <div class="decision-targets" id="calc-decision-targets" hidden></div>
+              <div id="calc-compare-box" hidden></div>
             </div>
 
             <div class="panel-sec">
@@ -256,6 +265,20 @@
                     <span class="affix-suf">thn</span>
                   </div>
                   <span class="field-err" id="err-tenor" hidden></span>
+                </div>
+                <div class="field" data-kpr-only>
+                  <label for="inp-fixed-yr" title="Isi 0 jika memakai satu bunga rata-rata sepanjang tenor">Masa fixed</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-fixed-yr" inputmode="numeric" data-fmt="int" value="0" />
+                    <span class="affix-suf">thn</span>
+                  </div>
+                </div>
+                <div class="field" data-kpr-float-only hidden>
+                  <label for="inp-bunga-float">Bunga floating</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-bunga-float" inputmode="decimal" data-fmt="dec" value="10,5" />
+                    <span class="affix-suf">%</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -363,6 +386,13 @@
             </div>
 
             <details class="cost-details">
+              <summary>Beli vs Sewa (kekayaan bersih)</summary>
+              <div class="panel-sec" style="padding-top:6px;border-bottom:0;">
+                <div class="svg-chart" id="calc-bvr-chart"></div>
+              </div>
+            </details>
+
+            <details class="cost-details">
               <summary>Rincian biaya &amp; pajak</summary>
               <div class="cost-rows" id="calc-costs"></div>
             </details>
@@ -439,6 +469,6 @@
     <div class="popover-body" id="sources-popover-body"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

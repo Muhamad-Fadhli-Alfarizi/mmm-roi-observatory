@@ -365,10 +365,11 @@ function solveLinear3x3(A, b) {
 /**
  * Hitung hubungan antara lokasi kelurahan dan harga jual/m²:
  *  - OLS 1-prediktor: harga/m² (Rp jt) ~ jarak SCBD (km)
+ *  - OLS 1-prediktor (opsional): log(harga/m²) ~ jarak stasiun MRT/LRT/KRL terdekat (km)
  *  - OLS 2-prediktor: harga/m² (Rp jt) ~ jarak SCBD (km) + lag harga tetangga (Rp jt)
  *  - Eta² antar 6 kota administrasi
  */
-export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRows) {
+export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRows, transitAccessibility = null) {
   const lisaMap = new Map(lisaRows.map((r) => [r.kode_kel, r]));
   const points = items
     .map((item) => {
@@ -476,6 +477,41 @@ export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRo
   }
   const eta2Kota = groups.size >= 2 && syy > 0 ? Math.max(0, Math.min(1, ssBetween / syy)) : 0;
 
+  // OLS opsional: log(harga/m²) ~ jarak stasiun MRT/LRT/KRL terdekat (km)
+  let olsTransit = null;
+  if (transitAccessibility?.kelurahan) {
+    const tPts = items
+      .map((item) => {
+        const tr = transitAccessibility.kelurahan[item.kode_kel];
+        const d = tr?.d;
+        const h = Number(item.median_harga_m2_idr);
+        if (d === null || d === undefined || !Number.isFinite(d) || h <= 0) return null;
+        return { x: Number(d), y: Math.log(h / 1e6) };
+      })
+      .filter(Boolean);
+    if (tPts.length >= 5) {
+      const mx = tPts.reduce((a, p) => a + p.x, 0) / tPts.length;
+      const my = tPts.reduce((a, p) => a + p.y, 0) / tPts.length;
+      let tsxx = 0, tsyy = 0, tsxy = 0;
+      for (const p of tPts) {
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        tsxx += dx * dx;
+        tsyy += dy * dy;
+        tsxy += dx * dy;
+      }
+      if (tsxx > 0 && tsyy > 0) {
+        const trR = tsxy / Math.sqrt(tsxx * tsyy);
+        olsTransit = {
+          n: tPts.length,
+          r: Number(trR.toFixed(4)),
+          r2: Number((trR * trR).toFixed(4)),
+          slope: Number((tsxy / tsxx).toFixed(4)),
+        };
+      }
+    }
+  }
+
   return {
     n,
     points,
@@ -487,6 +523,7 @@ export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRo
       minX: Math.min(...points.map((p) => p.jarakScbdKm)),
       maxX: Math.max(...points.map((p) => p.jarakScbdKm)),
     },
+    olsTransit,
     r2SpatialLag: r2SpatialLag !== null ? Number(r2SpatialLag.toFixed(4)) : null,
     deltaR2Spasial: deltaR2Spasial !== null ? Number(deltaR2Spasial.toFixed(4)) : null,
     eta2Kota: Number(eta2Kota.toFixed(4)),
@@ -497,7 +534,7 @@ export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRo
 /**
  * Orkestrator tunggal analisis spasial harga jual antar kelurahan.
  */
-export function analyzeSpatialPricing(regionMetrics, spatialWeights) {
+export function analyzeSpatialPricing(regionMetrics, spatialWeights, options = {}) {
   const observedItems = (regionMetrics?.kelurahan || []).filter(
     (k) => k.median_harga_m2_idr !== null && Number(k.median_harga_m2_idr) > 0
   );
@@ -533,7 +570,12 @@ export function analyzeSpatialPricing(regionMetrics, spatialWeights) {
     lisaCounts[row.klaster] = (lisaCounts[row.klaster] || 0) + 1;
   }
 
-  const relationships = computeKelurahanPriceRelationships(observedItems, spatialWeights, lisaRows);
+  const relationships = computeKelurahanPriceRelationships(
+    observedItems,
+    spatialWeights,
+    lisaRows,
+    options?.transitAccessibility || null
+  );
 
   return {
     status: 'aktif',

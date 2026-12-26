@@ -14,6 +14,8 @@ import {
   calculatePropertyRoi,
   compareAlternativeAssets,
   checkAssumptionWarnings,
+  solveDecisionTargets,
+  compareBuyVsRent,
 } from '../docs/js/roi-engine.js';
 import { runMonteCarloSimulation, buildSummarySentence } from '../docs/js/monte-carlo.js';
 
@@ -125,4 +127,65 @@ test('checkAssumptionWarnings menangkap asumsi ekstrem', () => {
     { acuan_suku_bunga: { bi_rate: { nilai_pct: 6.25 } } }
   );
   assert.ok(warns.length >= 4);
+});
+
+test('calcKprSchedule Fixed -> Floating menaikkan cicilan dan melunasi pokok ke 0', () => {
+  const s = calcKprSchedule(1_000_000_000, 5.0, 15, { fixedYears: 3, floatingRatePct: 10.5 });
+  assert.ok(s.floatingMonthlyPayment !== null);
+  assert.ok(s.floatingMonthlyPayment > s.monthlyPayment);
+  assert.equal(s.remainingBalanceByYear[15], 0);
+  assert.equal(s.annualPaymentsByYear.length, 16);
+});
+
+test('solveDecisionTargets menemukan harga nego, sewa min, dan growth min yang valid', () => {
+  const inputs = {
+    hargaBeli: 1_500_000_000,
+    jenisProperti: 'rumah',
+    luasM2: 90,
+    pakaiKpr: true,
+    dpPct: 20,
+    bungaKprPct: 7.44,
+    tenorKprTahun: 15,
+    sewaBulanan: 0,
+    vacancyPct: 10,
+    iplBulanan: 500_000,
+    periodeTahun: 10,
+    pertumbuhanHargaPct: 1.34,
+    inflasiPct: 2.5,
+    rasioNjopPct: 70,
+    komisiJualPct: 2.5,
+    statusPerolehan: 'pertama',
+  };
+  const tgt = solveDecisionTargets(inputs, taxCfg, 0.88);
+  assert.equal(tgt.sudahMelampaui, false);
+  assert.ok(tgt.sewaBulananMinIdr > 0);
+  assert.ok(tgt.pertumbuhanMinPct > inputs.pertumbuhanHargaPct);
+  const checkSewa = calculatePropertyRoi({ ...inputs, sewaBulanan: tgt.sewaBulananMinIdr }, taxCfg);
+  assert.ok(Math.abs(checkSewa.roiRiilTahunanPct - 0.88) < 0.25);
+});
+
+test('compareBuyVsRent mengembalikan seri T tahun dan flag asumsi sewa', () => {
+  const inputs = {
+    hargaBeli: 1_500_000_000,
+    jenisProperti: 'rumah',
+    luasM2: 90,
+    pakaiKpr: true,
+    dpPct: 20,
+    bungaKprPct: 7.44,
+    tenorKprTahun: 15,
+    sewaBulanan: 0,
+    vacancyPct: 10,
+    iplBulanan: 500_000,
+    periodeTahun: 10,
+    pertumbuhanHargaPct: 1.34,
+    inflasiPct: 2.5,
+    rasioNjopPct: 70,
+    komisiJualPct: 2.5,
+    statusPerolehan: 'pertama',
+  };
+  const roi = calculatePropertyRoi(inputs, taxCfg);
+  const bvr = compareBuyVsRent(inputs, roi, 3.4, taxCfg);
+  assert.equal(bvr.seriTahunan.length, 10);
+  assert.equal(bvr.sewaPembandingAsumsi, true);
+  assert.ok(Number.isFinite(bvr.selisihAkhirIdr));
 });

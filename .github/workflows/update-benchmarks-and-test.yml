@@ -1,0 +1,73 @@
+name: Update Benchmarks & Test
+
+on:
+  schedule:
+    - cron: '0 2 1 * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run JS unit tests (ROI, Monte Carlo, Spatial Stats)
+        run: node --test tests/test_roi_engine.mjs tests/test_spatial_stats.mjs
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install R test packages
+        run: Rscript -e "install.packages(c('jsonlite', 'testthat', 'curl'), repos = 'https://cloud.r-project.org')"
+
+      - name: Run R pipeline tests
+        run: Rscript -e "testthat::test_file('data-pipeline/tests/test_pipeline.R', reporter='stop')"
+
+  refresh-benchmarks:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install R packages
+        run: Rscript -e "install.packages(c('jsonlite', 'testthat', 'curl'), repos = 'https://cloud.r-project.org')"
+
+      - name: Refresh macroeconomic benchmarks (IHSG, Gold IDR/g)
+        run: Rscript data-pipeline/03_fetch_benchmarks.R
+
+      - name: Verify pipeline tests after refresh
+        run: Rscript -e "testthat::test_file('data-pipeline/tests/test_pipeline.R', reporter='stop')"
+
+      - name: Commit updated benchmarks if changed
+        run: |
+          if git diff --quiet docs/data/benchmarks.json; then
+            echo "No benchmark updates."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/data/benchmarks.json
+            git commit -m "chore(data): refresh monthly macro benchmarks"
+            git push
+          fi

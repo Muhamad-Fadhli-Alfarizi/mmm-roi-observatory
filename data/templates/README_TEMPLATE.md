@@ -4,6 +4,11 @@ Harga transaksi riil dan harga sewa per kelurahan di DKI Jakarta tidak tersedia 
 
 Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, catatan broker resmi, atau pengumuman NJOP resmi), ikuti langkah berikut:
 
+### Daftar Prioritas 40 Kelurahan (`priority_40_kelurahan.csv`)
+Untuk memulai agar peta choropleth, Moran's I, dan LISA langsung bermakna secara statistik tanpa harus mengisi seluruh 267 kelurahan sekaligus, prioritaskan **40 kelurahan aktif** (8 kelurahan per kota daratan) pada [`priority_40_kelurahan.csv`](./priority_40_kelurahan.csv) — lengkap dengan `kode_kel`, jarak ke SCBD, stasiun MRT/LRT/KRL terdekat (OSM `ODbL 1.0`), serta target minimum (`3` listing jual & `2` listing sewa per kelurahan).
+
+> **Catatan data NJOP/ZNT terbuka:** Hingga `2026-12-26`, Bapenda DKI Jakarta (`petapajak.jakarta.go.id` / `satudata.jakarta.go.id`) dan Bhumi ATR/BPN belum menyediakan unduhan CSV/GeoJSON publik tanpa autentikasi untuk agregasi NJOP/ZNT per kelurahan. Karena itu, acuan NJOP dapat dicatat manual per kelurahan lewat `njop_wilayah.csv`.
+
 1. **Salin** file template dari `data/templates/` ke `data/user/`:
    - `listing_samples.csv` (harga penawaran jual)
    - `rental_samples.csv` (harga penawaran sewa tahunan)

@@ -418,3 +418,66 @@ export function renderBarListSvg(container, items) {
       ${rows}
     </svg>`;
 }
+
+/** Grafik dual-line Beli vs Sewa+Investasi (kekayaan bersih per tahun). */
+export function renderBuyVsRentSvg(container, bvr) {
+  if (!container || !bvr?.seriTahunan?.length) {
+    if (container) container.innerHTML = '';
+    return;
+  }
+  const rows = bvr.seriTahunan;
+  const allVals = rows.flatMap((r) => [r.kekayaanBeli, r.kekayaanSewa]);
+  const minV = Math.min(0, ...allVals);
+  const maxV = Math.max(1e6, ...allVals);
+  const spanV = Math.max(maxV - minV, 1);
+
+  const w = 368;
+  const h = 112;
+  const padL = 44;
+  const padR = 8;
+  const padT = 10;
+  const padB = 20;
+  const drawW = w - padL - padR;
+  const drawH = h - padT - padB;
+
+  const xFor = (i) => (rows.length === 1 ? padL + drawW / 2 : padL + (i / (rows.length - 1)) * drawW);
+  const yFor = (v) => padT + (1 - (v - minV) / spanV) * drawH;
+  const fmtM = (v) => {
+    const sign = v < 0 ? '−' : '';
+    const av = Math.abs(v);
+    if (av >= 1e9) return `${sign}${fmtId(av / 1e9, 1)}M`;
+    return `${sign}${Math.round(av / 1e6)}jt`;
+  };
+
+  const ticks = [minV, (minV + maxV) / 2, maxV];
+  const grid = ticks.map((tv) => {
+    const y = yFor(tv);
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#24304D" stroke-width="0.8" stroke-dasharray="2 3"/>
+      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7E8CA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="8.5">${fmtM(tv)}</text>`;
+  }).join('');
+
+  const pBeli = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(r.kekayaanBeli).toFixed(1)}`).join(' ');
+  const pSewa = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(r.kekayaanSewa).toFixed(1)}`).join(' ');
+  const winDot = bvr.tahunBeliMenang !== null
+    ? `<circle cx="${xFor(bvr.tahunBeliMenang - 1).toFixed(1)}" cy="${yFor(rows[bvr.tahunBeliMenang - 1].kekayaanBeli).toFixed(1)}" r="3.4" fill="#FFE2A8" stroke="#070B14" stroke-width="1.2"/>`
+    : '';
+
+  const winText = bvr.selisihAkhirIdr >= 0
+    ? `Beli unggul ${fmtM(bvr.selisihAkhirIdr)} di thn ke-${rows.length}${bvr.tahunBeliMenang ? ` (sejak thn ${bvr.tahunBeliMenang})` : ''}.`
+    : `Sewa+investasi unggul ${fmtM(Math.abs(bvr.selisihAkhirIdr))} di thn ke-${rows.length}.`;
+
+  container.innerHTML = `
+    <div class="ihpr-legend">
+      <span class="ihpr-leg-item"><i class="ihpr-swatch-jab"></i>Beli properti</span>
+      <span class="ihpr-leg-item"><i class="ihpr-swatch-nas"></i>Sewa + investasi</span>
+    </div>
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan kekayaan bersih beli dibanding sewa">
+      ${grid}
+      <path d="${pSewa}" fill="none" stroke="#5CC8D7" stroke-width="1.4" stroke-dasharray="4 3"/>
+      <path d="${pBeli}" fill="none" stroke="#FFB547" stroke-width="1.8" stroke-linejoin="round"/>
+      ${winDot}
+      <text x="${padL}" y="${h - 4}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9">Th 1</text>
+      <text x="${w - padR}" y="${h - 4}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Th ${rows.length}</text>
+    </svg>
+    <div class="chart-caption">${winText} ${bvr.sewaPembandingAsumsi ? `(Asumsi sewa 4%/thn = Rp ${Math.round(bvr.sewaBulananPembanding).toLocaleString('id-ID')}/bln.)` : ''}</div>`;
+}

@@ -110,3 +110,18 @@ test_that("spatial_weights_jakarta.json memuat 267 kelurahan, graf Queen simetri
   expect_lte(max_dist, 90)
   expect_true(all_back_ok)
 })
+
+test_that("transit_accessibility.json memuat 267 kelurahan & stasiun MRT/LRT/KRL berlisensi ODbL", {
+  p <- file.path(data_dir, "transit_accessibility.json")
+  expect_true(file.exists(p))
+  expect_true(file.size(p) < 60 * 1024)
+
+  tr <- jsonlite::fromJSON(p, simplifyVector = FALSE)
+  expect_true(grepl("ODbL", tr$metadata$lisensi, ignore.case = TRUE))
+  expect_gte(length(tr$stations), 50)
+  expect_equal(length(tr$kelurahan), 267)
+
+  # Gambir harus dekat stasiun (< 1 km) dan Pulau Panggang null (akses laut)
+  expect_lt(as.numeric(tr$kelurahan[["31.71.01.1001"]]$d), 1.0)
+  expect_null(tr$kelurahan[["31.01.01.1001"]]$d)
+})

@@ -1775,6 +1775,62 @@
   background: var(--lamp-soft);
 }
 
+/* Part B: Target keputusan & Perbandingan A vs B */
+.decision-targets {
+  padding: 7px 9px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--bg-0);
+  font-size: 11px;
+}
+
+.dt-head {
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 4px;
+}
+
+.dt-head.is-ok {
+  color: var(--lamp);
+  margin-bottom: 0;
+}
+
+.dt-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dt-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-3);
+}
+
+.dt-rows strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.cmp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 2px;
+}
+
+.cmp-table td,
+.cmp-table th {
+  padding: 4px 2px;
+  font-size: 10.5px;
+}
+
 @media (max-width: 1023px) {
   .city-bar {
     max-width: calc(100vw - 16px);

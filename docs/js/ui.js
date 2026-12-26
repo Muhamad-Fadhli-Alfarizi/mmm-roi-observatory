@@ -51,6 +51,7 @@ export function fmtRpShort(val) {
 
 export function formatMetricValue(val, metricKey) {
   if (val === null || val === undefined) return 'Data belum tersedia';
+  if (metricKey === 'transit') return `Skor ${fmtInt(val)}/100`;
   if (metricKey === 'harga') return fmtRpM2(val);
   if (metricKey === 'yield') return fmtPct(val, 2);
   if (metricKey === 'growth' || metricKey === 'roi') return fmtPct(val, 2, true);
@@ -62,6 +63,7 @@ export function formatMetricValue(val, metricKey) {
 }
 
 function formatScaleBound(val, metricKey) {
+  if (metricKey === 'transit') return `${fmtInt(val)}`;
   if (metricKey === 'harga') {
     const n = Number(val);
     return n >= 1e6 ? `Rp ${fmtNum(n / 1e6, 1)} jt` : `Rp ${fmtInt(n)}`;
@@ -73,7 +75,7 @@ function formatScaleBound(val, metricKey) {
 export function renderMapLegend(container, metricKey, scale, showContext = true) {
   if (!container) return;
   const transitHtml = showContext
-    ? `<span class="legend-sep" aria-hidden="true"></span><span class="legend-dot" title="Jalur MRT/LRT &amp; tol utama (OpenStreetMap ODbL)"><i class="legend-transit-line"></i><span>MRT/LRT &amp; tol</span></span>`
+    ? `<span class="legend-sep" aria-hidden="true"></span><span class="legend-dot" title="Jalur &amp; stasiun MRT/LRT/KRL + tol (OpenStreetMap ODbL)"><i class="legend-transit-line"></i><span>MRT/LRT/KRL</span></span>`
     : '';
 
   if (metricKey === 'lisa') {
@@ -89,6 +91,14 @@ export function renderMapLegend(container, metricKey, scale, showContext = true)
   }
 
   const rampHtml = LAMP_RAMP.map((c) => `<i style="background:${c}"></i>`).join('');
+  if (metricKey === 'transit') {
+    container.innerHTML = `<span>Jauh</span>
+      <span class="legend-ramp">${rampHtml}</span>
+      <span>Dekat</span>
+      <span class="legend-range">${formatScaleBound(scale?.minPos ?? 0, 'transit')} – ${formatScaleBound(scale?.maxPos ?? 100, 'transit')}/100</span>
+      ${transitHtml}`;
+    return;
+  }
   if (!scale?.hasData) {
     container.innerHTML = `<span class="legend-muted-wrap">
         <span>Padam</span>
@@ -225,8 +235,8 @@ export function renderJakartaSummaryView(container, market, benchmarks, regionMe
   container.querySelector('#btn-try-demo')?.addEventListener('click', () => onToggleDemo?.());
 }
 
-/** Detail kelurahan terpilih + foto ikonik WebP 16:9 / SVG fallback. */
-export function renderKelurahanDetailView(container, item, swItem, lisaItem, mediaItem, jktAvg, allKelMap, { onClose, onSelectNeighbor, onCalcHere, onOpenSources }) {
+/** Detail kelurahan terpilih + foto ikonik WebP 16:9 / SVG fallback + akses transit. */
+export function renderKelurahanDetailView(container, item, swItem, lisaItem, mediaItem, transitItem, jktAvg, allKelMap, { onClose, onSelectNeighbor, onCalcHere, onOpenSources }) {
   const photoHtml = mediaItem
     ? `<div class="hero-photo" style="background:${mediaItem.warna_dominan || 'var(--bg-2)'};">
         <img src="${mediaItem.path}" alt="${mediaItem.keterangan}" loading="lazy" decoding="async" />
@@ -299,7 +309,8 @@ export function renderKelurahanDetailView(container, item, swItem, lisaItem, med
           <span class="sec-label">Konteks Spasial</span>
           <span class="mono" style="font-size:11px;color:var(--text-3);">${fmtNum(swItem.jarak_scbd_km, 1)} km ke SCBD</span>
         </div>
-        ${lisaItem ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">Klaster LISA: <strong style="color:${lisaItem.klaster === 'LL' ? 'var(--cyan)' : 'var(--lamp)'};">${lisaItem.klaster}</strong> · Lag ${fmtRpM2(lisaItem.lagHargaM2)}</div>` : ''}
+        ${lisaItem ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:6px;">Klaster LISA: <strong style="color:${lisaItem.klaster === 'LL' ? 'var(--cyan)' : 'var(--lamp)'};">${lisaItem.klaster}</strong> · Lag ${fmtRpM2(lisaItem.lagHargaM2)}</div>` : ''}
+        ${transitItem?.st ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">Stasiun terdekat: <strong style="color:var(--text-1);">${transitItem.st}</strong> (${transitItem.m}) · <span class="mono">${fmtNum(transitItem.d, 2)} km</span> <span style="color:var(--text-3);">· ${transitItem.n2km} st. ≤2 km · skor ${transitItem.s}/100</span></div>` : (item.wilayah_id === 'kep_seribu' ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">Akses laut (non-rel).</div>` : '')}
         <div class="chip-row">${nbrChips}</div>
       </div>
     ` : ''}
@@ -390,7 +401,7 @@ export function renderDataTabContent(market, benchmarks, regionMetrics, spatialA
           <div class="metric-cell">
             <span class="metric-label">r Jarak SCBD</span>
             <span class="metric-val ${rel?.olsDistance?.r < 0 ? 'is-cyan' : ''}">${rel?.olsDistance ? fmtNum(rel.olsDistance.r, 3) : '—'}</span>
-            <span class="metric-delta">R² ${rel?.olsDistance ? fmtPct(rel.olsDistance.r2 * 100, 1) : '—'}</span>
+            <span class="metric-delta">R² ${rel?.olsDistance ? fmtPct(rel.olsDistance.r2 * 100, 1) : '—'}${rel?.olsTransit ? ` · Stasiun r=${fmtNum(rel.olsTransit.r, 2)}` : ''}</span>
           </div>
           <div class="metric-cell">
             <span class="metric-label">ΔR² Tetangga</span>
@@ -432,7 +443,8 @@ export function renderDataTabContent(market, benchmarks, regionMetrics, spatialA
       ['BI SHPR', `${market.metadata.periode} · Nas & Jabodebek-Banten`, `${tgl} · Harga primer developer, bukan sekunder`],
       ['wilayah_boundaries (MIT)', '2025 · 267 kel. DKI Jakarta', '2026-12-25 · Batas administratif, bukan kadastral BPN'],
       ['geoBoundaries ADM2 (CC BY 3.0)', '2020 · Kep. Seribu & 5 kota', '2026-12-25 · Orientasi batas kota'],
-      ['OpenStreetMap (ODbL 1.0)', 'MRT/LRT & tol daratan DKI', `${ctxMeta.tanggal_pengambilan || tgl} · Disederhanakan untuk konteks visual`],
+      ['OpenStreetMap (ODbL 1.0)', 'Jalur & 109 stasiun MRT/LRT/KRL', `${ctxMeta.tanggal_pengambilan || tgl} · Jarak Haversine sentroid ke stasiun`],
+      ['NJOP / ZNT (Bapenda & ATR/BPN)', 'Belum ada API publik per kelurahan', 'Input manual via njop_wilayah.csv'],
       ['LPS Penjaminan', `Des 2026–Jan 2027 · Nasional (${fmtPct(bm.acuan_suku_bunga.deposito_lps.nilai_pct, 2)})`, `${bm.acuan_suku_bunga.deposito_lps.metadata.tanggal_pengambilan} · Batas atas penjaminan`],
       ['Yahoo Finance', '5 thn · IHSG & Emas IDR/g', `${bm.metadata.tanggal_pengambilan} · Tanpa dividen / spread ritel`],
       ['Wikimedia Commons', `Fase 1 · ${mediaMeta?.cakupan_fase_1 || '10 kelurahan'}`, `${mediaMeta?.tanggal_pengambilan || tgl} · Lisensi bebas terverifikasi`],

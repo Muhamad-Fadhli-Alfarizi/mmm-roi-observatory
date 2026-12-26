@@ -6,13 +6,16 @@
 
 import { hydrateIcons } from './icons.js';
 import { createCityLightMap, getMetricValue } from './jakarta-map.js';
-import { calculatePropertyRoi, compareAlternativeAssets, checkAssumptionWarnings } from './roi-engine.js';
+import { calculatePropertyRoi, compareAlternativeAssets, checkAssumptionWarnings, solveDecisionTargets, compareBuyVsRent } from './roi-engine.js';
 import { runMonteCarloSimulation } from './monte-carlo.js';
 import { analyzeSpatialPricing, parseUserListingCsv, buildBlankListingCsvTemplate } from './spatial-stats.js';
-import { renderMonteCarloSvg, renderAssetCompareSvg } from './charts.js';
+import { renderMonteCarloSvg, renderAssetCompareSvg, renderBuyVsRentSvg } from './charts.js';
 import {
   fmtPct,
   fmtInt,
+  fmtNum,
+  fmtRpFull,
+  fmtRpShort,
   formatMetricValue,
   renderMapLegend,
   renderJakartaSummaryView,
@@ -26,7 +29,7 @@ import {
 
 const IS_DEV = new URLSearchParams(window.location.search).get('dev') === '1';
 const VALID_TABS = new Set(['wilayah', 'kalkulator', 'data']);
-const VALID_METRICS = new Set(['harga', 'yield', 'growth', 'roi', 'lisa']);
+const VALID_METRICS = new Set(['harga', 'yield', 'growth', 'roi', 'transit', 'lisa']);
 const ONBOARD_KEY = 'jkt_roi_onboard_dismissed_v1';
 
 const state = {
@@ -38,6 +41,8 @@ const state = {
   kelGeojson: null,
   kotaGeojson: null,
   contextLines: null,
+  transitAccess: null,
+  savedScenarioA: null,
   spatialWeights: null,
   spatialAnalysis: null,
   mediaMap: {},
@@ -201,8 +206,9 @@ function refreshWilayahPanel() {
   const swItem = state.spatialWeights?.kelurahan?.[item.kode_kel] || null;
   const lisaItem = state.spatialAnalysis?.lisaByKode?.[item.kode_kel] || null;
   const mediaItem = state.mediaMap[item.kode_kel] || null;
+  const transitItem = state.transitAccess?.kelurahan?.[item.kode_kel] || null;
 
-  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, state.jktAvg, state.allKelMap, {
+  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, transitItem, state.jktAvg, state.allKelMap, {
     onClose: () => selectKelurahan(null, true),
     onSelectNeighbor: (nbrKode) => selectKelurahan(nbrKode, true),
     onCalcHere: (kelItem) => {
@@ -308,7 +314,9 @@ function applyMetrics(nextMetrics, isLocalCsv = false) {
   state.usingLocalCsv = isLocalCsv;
   state.allKelMap = new Map(nextMetrics.kelurahan.map((k) => [k.kode_kel, k]));
   state.jktAvg = computeJakartaAverages(nextMetrics);
-  state.spatialAnalysis = analyzeSpatialPricing(nextMetrics, state.spatialWeights);
+  state.spatialAnalysis = analyzeSpatialPricing(nextMetrics, state.spatialWeights, {
+    transitAccessibility: state.transitAccess,
+  });
 
   const scale = state.map?.setData(nextMetrics, state.spatialAnalysis);
   renderMapLegend(document.getElementById('map-legend'), state.activeMetric, scale, state.showContext);
@@ -359,7 +367,8 @@ function wireKelCombobox({ inputId, listId, idPrefix, onPick, showValue = true }
     } else {
       const lisaByKode = state.spatialAnalysis?.lisaByKode || {};
       list.innerHTML = matches.map((k, idx) => {
-        const v = getMetricValue(k, lisaByKode[k.kode_kel], state.activeMetric);
+        const trItem = state.transitAccess?.kelurahan?.[k.kode_kel] || null;
+        const v = getMetricValue(k, lisaByKode[k.kode_kel], state.activeMetric, trItem);
         const valStr = v !== null && v !== undefined ? formatMetricValue(v, state.activeMetric) : 'Belum ada data';
         return `<li class="search-option" id="${idPrefix}-opt-${idx}" role="option" data-opt-idx="${idx}" aria-selected="${idx === 0}">
           <div>
@@ -433,6 +442,8 @@ function readAndValidateCalcInputs() {
   const dpPct = pakaiKpr ? parseIdNumber(document.getElementById('inp-dp').value) : 100;
   const bungaKprPct = pakaiKpr ? parseIdNumber(document.getElementById('inp-bunga').value) : 0;
   const tenorKprTahun = pakaiKpr ? parseIdNumber(document.getElementById('inp-tenor').value) : 1;
+  const tahunFixedKpr = pakaiKpr ? parseIdNumber(document.getElementById('inp-fixed-yr')?.value || '0') : 0;
+  const bungaFloatingPct = pakaiKpr ? parseIdNumber(document.getElementById('inp-bunga-float')?.value || '10,5') : null;
   const sewaBulanan = state.isRented ? parseIdNumber(document.getElementById('inp-sewa').value || '0') : 0;
   const vacancyPct = state.isRented ? parseIdNumber(document.getElementById('inp-vacancy').value || '0') : 0;
   const iplBulanan = parseIdNumber(document.getElementById('inp-ipl').value || '0');
@@ -492,6 +503,8 @@ function readAndValidateCalcInputs() {
       dpPct: Number.isFinite(dpPct) ? dpPct : 20,
       bungaKprPct: Number.isFinite(bungaKprPct) ? bungaKprPct : 0,
       tenorKprTahun: Number.isFinite(tenorKprTahun) ? Math.round(tenorKprTahun) : 15,
+      tahunFixedKpr: Number.isFinite(tahunFixedKpr) ? Math.max(0, Math.round(tahunFixedKpr)) : 0,
+      bungaFloatingPct: Number.isFinite(bungaFloatingPct) ? bungaFloatingPct : null,
       sewaBulanan: Number.isFinite(sewaBulanan) ? sewaBulanan : 0,
       vacancyPct: Number.isFinite(vacancyPct) ? vacancyPct : 0,
       iplBulanan: Number.isFinite(iplBulanan) ? iplBulanan : 0,
@@ -518,6 +531,8 @@ function resetCalcDefaults() {
   document.getElementById('inp-dp').value = '20';
   document.getElementById('inp-bunga').value = fmtInputDec(ac.suku_bunga_kpr_bi.nilai_pct, 2);
   document.getElementById('inp-tenor').value = '15';
+  const fy = document.getElementById('inp-fixed-yr'); if (fy) fy.value = '0';
+  const bf = document.getElementById('inp-bunga-float'); if (bf) bf.value = '10,5';
   setRentedMode(false);
   document.getElementById('inp-sewa').value = '0';
   document.getElementById('inp-vacancy').value = '10';
@@ -539,12 +554,15 @@ function recomputeCalculator() {
   if (!state.taxCfg || !state.market || !state.benchmarks) return;
   const isKpr = document.getElementById('inp-skema').value === 'kpr';
   document.querySelectorAll('[data-kpr-only]').forEach((el) => { el.style.display = isKpr ? '' : 'none'; });
+  const fixedYrNow = isKpr ? (parseIdNumber(document.getElementById('inp-fixed-yr')?.value || '0') || 0) : 0;
+  document.querySelectorAll('[data-kpr-float-only]').forEach((el) => { el.hidden = !(isKpr && fixedYrNow > 0); });
 
   const { empty, errors, inputs } = readAndValidateCalcInputs();
   const emptyBox = document.getElementById('calc-empty-state');
   const resWrap = document.getElementById('calc-result-wrap');
   const costsHost = document.getElementById('calc-costs');
   const assetsChart = document.getElementById('calc-assets-chart');
+  const bvrChart = document.getElementById('calc-bvr-chart');
 
   if (empty || errors.length || !inputs) {
     lastCalc = null;
@@ -555,7 +573,10 @@ function recomputeCalculator() {
         : 'Isi harga beli untuk menghitung';
     }
     if (resWrap) resWrap.hidden = true;
+    const dSecEmpty = document.getElementById('calc-decision-sec');
+    if (dSecEmpty) dSecEmpty.hidden = true;
     if (assetsChart) assetsChart.innerHTML = '';
+    if (bvrChart) bvrChart.innerHTML = '';
     if (costsHost) costsHost.innerHTML = '<div class="cost-row"><span>Belum ada perhitungan aktif.</span><strong>—</strong></div>';
     return;
   }
@@ -592,11 +613,44 @@ function recomputeCalculator() {
 
   const totalLine = document.getElementById('calc-total-line');
   if (totalLine) {
-    totalLine.textContent = `Total ${inputs.periodeTahun} thn (riil): Properti P50 ${fmtPct(pt.p50, 1, true)} vs Deposito ${fmtPct(dep.totalRiilPct, 1, true)}.`;
+    const cf1 = fmtRpShort(roi.arusKasBulananTahun1);
+    const cfFloat = roi.arusKasBulananFloating !== null ? ` · Float ${fmtRpShort(roi.arusKasBulananFloating)}/bln` : '';
+    totalLine.textContent = `Total ${inputs.periodeTahun} thn (riil): Properti ${fmtPct(pt.p50, 1, true)} vs Dep. ${fmtPct(dep.totalRiilPct, 1, true)} · Kas ${cf1}/bln${cfFloat}.`;
   }
 
   const rentNote = document.getElementById('calc-rent-note');
   if (rentNote) rentNote.hidden = inputs.sewaBulanan > 0;
+
+  // Target keputusan (reverse solver setara Deposito riil)
+  const dtEl = document.getElementById('calc-decision-targets');
+  const dSec = document.getElementById('calc-decision-sec');
+  if (dtEl) {
+    dtEl.hidden = false;
+    const tgt = solveDecisionTargets(inputs, state.taxCfg, dep.tahunanRiilPct);
+    if (tgt.sudahMelampaui) {
+      dtEl.innerHTML = `<div class="dt-head is-ok">Melampaui Deposito riil (+${fmtNum(tgt.targetRealAnnualPct, 1)}%/thn)</div>`;
+    } else {
+      const nego = tgt.hargaBeliMaksIdr !== null
+        ? `<span>Nego maks</span><strong>${fmtRpShort(tgt.hargaBeliMaksIdr)} (${fmtPct(tgt.diskonNegoPct, 1, true)})</strong>`
+        : '';
+      const minSewa = tgt.sewaBulananMinIdr !== null
+        ? `<span>Atau sewa min</span><strong>${fmtRpShort(tgt.sewaBulananMinIdr)}/bln</strong>`
+        : '';
+      const minG = tgt.pertumbuhanMinPct !== null
+        ? `<span>Atau tumbuh min</span><strong>${fmtPct(tgt.pertumbuhanMinPct, 1, true)}/thn</strong>`
+        : '';
+      dtEl.innerHTML = `<div class="dt-head">Agar setara Deposito riil (${fmtPct(tgt.targetRealAnnualPct, 1, true)}/thn)</div>
+        <div class="dt-rows">${nego ? `<div>${nego}</div>` : ''}${minSewa ? `<div>${minSewa}</div>` : ''}${minG ? `<div>${minG}</div>` : ''}</div>`;
+    }
+  }
+  if (dSec) dSec.hidden = false;
+
+  // Perbandingan Skenario A vs B (jika A tersimpan)
+  renderCompareBox();
+
+  // Kurva Beli vs Sewa
+  const bvr = compareBuyVsRent(inputs, roi, dep.tahunanNominalPct, state.taxCfg);
+  renderBuyVsRentSvg(bvrChart, bvr);
 
   renderMonteCarloSvg(document.getElementById('calc-mc-chart'), mc, { depositoRiilPct: dep.tahunanRiilPct });
   renderAssetCompareSvg(assetsChart, p.p50, p.p10, p.p90, assets);
@@ -606,6 +660,32 @@ function recomputeCalculator() {
     .slice(0, 2)
     .map((w) => `<div class="warn-line">${w}</div>`)
     .join('');
+}
+
+function renderCompareBox() {
+  const box = document.getElementById('calc-compare-box');
+  if (!box) return;
+  const a = state.savedScenarioA;
+  if (!a || !lastCalc) {
+    box.hidden = true;
+    return;
+  }
+  const b = lastCalc;
+  box.hidden = false;
+  box.innerHTML = `<div class="cmp-head"><span>Perbandingan A vs Saat Ini (B)</span><button type="button" class="link-inline" id="btn-clear-a">Hapus A</button></div>
+    <table class="compact-table cmp-table">
+      <thead><tr><th>Metrik</th><th class="num">A · ${a.shortName}</th><th class="num">B · ${b.kelName.split(' · ')[0]}</th></tr></thead>
+      <tbody>
+        <tr><td>Harga beli</td><td class="num">${fmtRpShort(a.inputs.hargaBeli)}</td><td class="num">${fmtRpShort(b.inputs.hargaBeli)}</td></tr>
+        <tr><td>ROI riil/thn</td><td class="num">${fmtPct(a.mc.roiRiilTahunan.p50, 1, true)}</td><td class="num">${fmtPct(b.mc.roiRiilTahunan.p50, 1, true)}</td></tr>
+        <tr><td>Yield net</td><td class="num">${fmtPct(a.roi.netYieldPct, 1)}</td><td class="num">${fmtPct(b.roi.netYieldPct, 1)}</td></tr>
+        <tr><td>Kas/bln thn 1</td><td class="num">${fmtRpShort(a.roi.arusKasBulananTahun1)}</td><td class="num">${fmtRpShort(b.roi.arusKasBulananTahun1)}</td></tr>
+      </tbody>
+    </table>`;
+  box.querySelector('#btn-clear-a')?.addEventListener('click', () => {
+    state.savedScenarioA = null;
+    renderCompareBox();
+  });
 }
 
 // ---------- Bottom Sheet Mobile (3 snaps: ringkas / setengah / penuh) ----------
@@ -861,6 +941,16 @@ function wireEvents() {
   document.getElementById('btn-calc-csv')?.addEventListener('click', () => {
     if (lastCalc) exportCalcCsv(lastCalc.inputs, lastCalc.roi, lastCalc.mc, lastCalc.assets);
   });
+  document.getElementById('btn-calc-save-a')?.addEventListener('click', () => {
+    if (!lastCalc) return;
+    state.savedScenarioA = {
+      inputs: { ...lastCalc.inputs },
+      roi: lastCalc.roi,
+      mc: lastCalc.mc,
+      shortName: lastCalc.kelName.split(' · ')[0],
+    };
+    renderCompareBox();
+  });
   document.getElementById('btn-calc-copy')?.addEventListener('click', async (e) => {
     if (!lastCalc) return;
     const btn = e.currentTarget;
@@ -900,18 +990,19 @@ async function boot() {
   hydrateIcons();
   const initHash = readHashState();
 
-  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, swRes, taxRes, mediaRes] = await Promise.all([
+  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, swRes, taxRes, mediaRes] = await Promise.all([
     fetch('data/market_summary.json'),
     fetch('data/benchmarks.json'),
     fetch('data/region_metrics.json'),
     fetch('data/kelurahan_jakarta.geojson'),
     fetch('data/regions_jakarta.geojson'),
     fetch('data/jakarta_context_lines.geojson'),
+    fetch('data/transit_accessibility.json'),
     fetch('data/spatial_weights_jakarta.json'),
     fetch('config/tax.json'),
     fetch('data/kelurahan-media.json'),
   ]);
-  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, swRes, taxRes, mediaRes]) {
+  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, swRes, taxRes, mediaRes]) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   }
 
@@ -921,6 +1012,7 @@ async function boot() {
   state.kelGeojson = await kelGeoRes.json();
   state.kotaGeojson = await kotaGeoRes.json();
   state.contextLines = await ctxRes.json();
+  state.transitAccess = await trRes.json();
   state.spatialWeights = await swRes.json();
   state.taxCfg = await taxRes.json();
   const mediaJson = await mediaRes.json();
@@ -937,7 +1029,9 @@ async function boot() {
   state.activeRegionMetrics = initialMetrics;
   state.allKelMap = new Map(initialMetrics.kelurahan.map((k) => [k.kode_kel, k]));
   state.jktAvg = computeJakartaAverages(initialMetrics);
-  state.spatialAnalysis = analyzeSpatialPricing(initialMetrics, state.spatialWeights);
+  state.spatialAnalysis = analyzeSpatialPricing(initialMetrics, state.spatialWeights, {
+    transitAccessibility: state.transitAccess,
+  });
 
   if (initHash.metric && (initHash.metric !== 'lisa' || state.spatialAnalysis?.status === 'aktif')) {
     state.activeMetric = initHash.metric;
@@ -950,6 +1044,7 @@ async function boot() {
     kelurahanGeojson: state.kelGeojson,
     kotaOverlayGeojson: state.kotaGeojson,
     contextLinesGeojson: state.contextLines,
+    transitAccessibility: state.transitAccess,
     regionMetrics: state.activeRegionMetrics,
     spatialWeights: state.spatialWeights,
     spatialAnalysis: state.spatialAnalysis,

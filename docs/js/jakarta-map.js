@@ -122,7 +122,8 @@ function colorForValue(val, scale, metricKey) {
   return LAMP_RAMP[idx];
 }
 
-export function getMetricValue(item, lisaItem, metricKey) {
+export function getMetricValue(item, lisaItem, metricKey, transitItem = null) {
+  if (metricKey === 'transit') return transitItem?.s ?? null;
   if (!item) return null;
   if (metricKey === 'harga') return item.median_harga_m2_idr ?? null;
   if (metricKey === 'yield') return item.gross_yield_pct ?? null;
@@ -137,6 +138,7 @@ export function createCityLightMap({
   kelurahanGeojson,
   kotaOverlayGeojson,
   contextLinesGeojson,
+  transitAccessibility = null,
   regionMetrics,
   spatialWeights,
   spatialAnalysis = null,
@@ -297,6 +299,12 @@ export function createCityLightMap({
     }
   }
 
+  const stationWorldPts = (transitAccessibility?.stations || []).map((st) => {
+    const [wx, wy] = toWorld(st.lng, st.lat);
+    return { wx, wy, m: st.m, n: st.n };
+  });
+  const transitKelMap = transitAccessibility?.kelurahan || {};
+
   const mainlandClipPath = new Path2D();
   for (let i = 0; i < mainlandItems.length; i += 1) {
     mainlandClipPath.addPath(mainlandItems[i].path);
@@ -341,7 +349,7 @@ export function createCityLightMap({
     const negVals = [];
     const lisaByKode = currentAnalysis?.lisaByKode || {};
     for (const k of currentMetrics.kelurahan) {
-      const v = getMetricValue(k, lisaByKode[k.kode_kel], currentMetric);
+      const v = getMetricValue(k, lisaByKode[k.kode_kel], currentMetric, transitKelMap[k.kode_kel]);
       if (v === null || v === undefined || Number.isNaN(Number(v))) continue;
       const n = Number(v);
       if (n < 0) negVals.push(n);
@@ -443,7 +451,7 @@ export function createCityLightMap({
       const it = items[i];
       if (it.kode === selectedKode) continue;
       const m = metricByKode.get(it.kode);
-      const val = getMetricValue(m, lisaByKode[it.kode], currentMetric);
+      const val = getMetricValue(m, lisaByKode[it.kode], currentMetric, transitKelMap[it.kode]);
       const fill = colorForValue(val, currentScale, currentMetric);
 
       // M4: Cegah poligon kosong tampak seperti "lubang hitam" saat fokus ke satu kelurahan
@@ -495,6 +503,19 @@ export function createCityLightMap({
         ctx.lineWidth = 1.2 * invS;
         for (let i = 0; i < transitLines.length; i += 1) ctx.stroke(transitLines[i]);
         ctx.setLineDash([]);
+      }
+      if (stationWorldPts.length) {
+        const sr = (currentMetric === 'transit' ? 2.4 : 1.7) * invS;
+        ctx.fillStyle = currentMetric === 'transit' ? '#EAEEF6' : 'rgba(196, 206, 226, 0.68)';
+        ctx.strokeStyle = '#070B14';
+        ctx.lineWidth = 0.8 * invS;
+        for (let i = 0; i < stationWorldPts.length; i += 1) {
+          const sp = stationWorldPts[i];
+          ctx.beginPath();
+          ctx.arc(sp.wx, sp.wy, sr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -561,7 +582,7 @@ export function createCityLightMap({
     if (hasSelection) {
       const sel = kelByKode.get(selectedKode);
       const m = metricByKode.get(selectedKode);
-      const val = getMetricValue(m, lisaByKode[selectedKode], currentMetric);
+      const val = getMetricValue(m, lisaByKode[selectedKode], currentMetric, transitKelMap[selectedKode]);
       const fill = colorForValue(val, currentScale, currentMetric);
 
       ctx.globalAlpha = 1;
@@ -631,7 +652,7 @@ export function createCityLightMap({
         const it = kepItems[i];
         const [sx, sy] = worldToScreen(it.cx, it.cy);
         const m = metricByKode.get(it.kode);
-        const val = getMetricValue(m, lisaByKode[it.kode], currentMetric);
+        const val = getMetricValue(m, lisaByKode[it.kode], currentMetric, transitKelMap[it.kode]);
         const fill = colorForValue(val, currentScale, currentMetric);
         const isSel = it.kode === selectedKode;
         const isHov = it.kode === hoveredKode;
@@ -815,7 +836,7 @@ export function createCityLightMap({
     }
     if (hit) {
       const m = metricByKode.get(hit.kode);
-      const val = getMetricValue(m, currentAnalysis?.lisaByKode?.[hit.kode], currentMetric);
+      const val = getMetricValue(m, lisaByKode[hit.kode], currentMetric, transitKelMap[hit.kode]);
       onHover?.(m, sx, sy, formatValue ? formatValue(val, currentMetric) : String(val ?? 'Belum tersedia'));
     } else {
       onHover?.(null, sx, sy, '');

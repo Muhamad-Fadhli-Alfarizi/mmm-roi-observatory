@@ -39,31 +39,66 @@ export function calcAnnualPbb(njopEstimasi, isHunian, pbbConfig) {
 
 /**
  * Hitung jadwal anuitas KPR (cicilan bulanan & sisa pokok akhir tahun ke-T).
+ * Mendukung skema opsional Fixed -> Floating melalui parameter ke-4 `options`:
+ *   { fixedYears = 0, floatingRatePct = null }
  */
-export function calcKprSchedule(principal, annualRatePct, tenorYears) {
+export function calcKprSchedule(principal, annualRatePct, tenorYears, options = {}) {
   const p = Math.max(Number(principal) || 0, 0);
   const years = Math.max(Math.round(Number(tenorYears) || 0), 0);
   if (p <= 0 || years <= 0) {
-    return { monthlyPayment: 0, annualPayment: 0, remainingBalanceByYear: [0] };
+    return {
+      monthlyPayment: 0,
+      floatingMonthlyPayment: null,
+      annualPayment: 0,
+      annualPaymentsByYear: [0],
+      remainingBalanceByYear: [0],
+    };
   }
   const n = years * 12;
-  const r = Math.max(Number(annualRatePct) || 0, 0) / 100 / 12;
-  const monthlyPayment =
-    r === 0 ? p / n : (p * (r * Math.pow(1 + r, n))) / (Math.pow(1 + r, n) - 1);
+  const rFixed = Math.max(Number(annualRatePct) || 0, 0) / 100 / 12;
+  const calcAnnuity = (bal, r, months) =>
+    months <= 0 ? 0 : (r === 0 ? bal / months : (bal * (r * Math.pow(1 + r, months))) / (Math.pow(1 + r, months) - 1));
+
+  const fixedYears = Math.max(0, Math.round(Number(options.fixedYears) || 0));
+  const hasFloating =
+    fixedYears > 0 &&
+    fixedYears < years &&
+    options.floatingRatePct !== null &&
+    options.floatingRatePct !== undefined &&
+    Number.isFinite(Number(options.floatingRatePct));
+  const rFloat = hasFloating ? Math.max(Number(options.floatingRatePct) || 0, 0) / 100 / 12 : rFixed;
+
+  let monthlyPayment = calcAnnuity(p, rFixed, n);
+  let floatingMonthlyPayment = null;
+  let activeRate = rFixed;
+  let activePayment = monthlyPayment;
 
   const remainingBalanceByYear = [p];
+  const annualPaymentsByYear = [0];
   let bal = p;
+
   for (let y = 1; y <= years; y += 1) {
-    for (let m = 1; m <= 12; m += 1) {
-      const interest = bal * r;
-      const principalPaid = monthlyPayment - interest;
-      bal = Math.max(0, bal - principalPaid);
+    if (hasFloating && y === fixedYears + 1) {
+      const remMonths = (years - fixedYears) * 12;
+      activeRate = rFloat;
+      activePayment = calcAnnuity(bal, activeRate, remMonths);
+      floatingMonthlyPayment = activePayment;
     }
+    let yearPaid = 0;
+    for (let m = 1; m <= 12; m += 1) {
+      const interest = bal * activeRate;
+      const principalPaid = activePayment - interest;
+      bal = Math.max(0, bal - principalPaid);
+      yearPaid += activePayment;
+    }
+    annualPaymentsByYear.push(yearPaid);
     remainingBalanceByYear.push(bal < 1 ? 0 : bal);
   }
   return {
     monthlyPayment,
+    floatingMonthlyPayment,
     annualPayment: monthlyPayment * 12,
+    annualPaymentsByYear,
     remainingBalanceByYear,
   };
 }
@@ -159,10 +194,24 @@ export function calculatePropertyRoi(inputs, taxCfg) {
   const biayaAkuisisi = bphtb + ppatAjb + balikNamaBpn + provisiKpr;
   const modalAwal = dpRupiah + biayaAkuisisi;
 
-  // Jadwal KPR
+  // Jadwal KPR (mendukung Fixed -> Floating opsional)
+  const tahunFixedKpr = Math.max(0, Math.round(Number(inputs.tahunFixedKpr) || 0));
+  const bungaFloatingPct =
+    inputs.bungaFloatingPct !== null && inputs.bungaFloatingPct !== undefined && Number.isFinite(Number(inputs.bungaFloatingPct))
+      ? Math.max(Number(inputs.bungaFloatingPct), 0)
+      : null;
   const kpr = pakaiKpr
-    ? calcKprSchedule(plafonKpr, bungaKprPct, tenorKprTahun)
-    : { monthlyPayment: 0, annualPayment: 0, remainingBalanceByYear: [0] };
+    ? calcKprSchedule(plafonKpr, bungaKprPct, tenorKprTahun, {
+        fixedYears: tahunFixedKpr,
+        floatingRatePct: bungaFloatingPct,
+      })
+    : {
+        monthlyPayment: 0,
+        floatingMonthlyPayment: null,
+        annualPayment: 0,
+        annualPaymentsByYear: [0],
+        remainingBalanceByYear: [0],
+      };
 
   const njopAwal = hargaBeli * (rasioNjopPct / 100);
   const pbbTahun1 = calcAnnualPbb(njopAwal, isHunian, taxCfg.pbb_p2);
@@ -188,7 +237,7 @@ export function calculatePropertyRoi(inputs, taxCfg) {
     const ipl = iplBulanan * 12 * Math.pow(1 + inflasiPct / 100, t - 1);
     const njopT = njopAwal * Math.pow(1 + pertumbuhanHargaPct / 100, t - 1);
     const pbbT = calcAnnualPbb(njopT, isHunian, taxCfg.pbb_p2);
-    const cicilanT = pakaiKpr && t <= tenorKprTahun ? kpr.annualPayment : 0;
+    const cicilanT = pakaiKpr && t <= tenorKprTahun ? (kpr.annualPaymentsByYear[t] ?? kpr.annualPayment) : 0;
 
     const netCashT = sewaEfektif - ipl - pbbT - cicilanT;
     totalArusKasOperasional += netCashT;
@@ -245,6 +294,11 @@ export function calculatePropertyRoi(inputs, taxCfg) {
   // Cash-on-Cash Tahun 1 (arus kas bersih tahun 1 / modal awal tunai)
   const cashOnCashPct = modalAwal > 0 ? (tahunan[0].arusKasBersih / modalAwal) * 100 : 0;
 
+  const floatYrIdx =
+    pakaiKpr && kpr.floatingMonthlyPayment !== null && tahunFixedKpr + 1 <= holdingYears
+      ? tahunFixedKpr
+      : null;
+
   return {
     modalAwal,
     dpRupiah,
@@ -264,6 +318,9 @@ export function calculatePropertyRoi(inputs, taxCfg) {
       hasilJualBersihAkhir: akhir.hasilJualBersih,
     },
     cicilanBulananKpr: kpr.monthlyPayment,
+    cicilanFloatingBulanan: kpr.floatingMonthlyPayment,
+    arusKasBulananTahun1: tahunan[0].arusKasBersih / 12,
+    arusKasBulananFloating: floatYrIdx !== null ? tahunan[floatYrIdx].arusKasBersih / 12 : null,
     pbbTahun1,
     noiTahun1,
     arusKasTahun1: tahunan[0].arusKasBersih,
@@ -358,4 +415,145 @@ export function checkAssumptionWarnings(inputs, marketSummary, benchmarks) {
   }
 
   return warnings;
+}
+
+/**
+ * Reverse target solver (bisection aman, deterministik):
+ * Hitung harga beli maksimum (diskon nego), sewa minimum/bln, atau pertumbuhan
+ * harga minimum/thn agar ROI riil tahunan mencapai `targetRealAnnualPct` (mis. deposito riil).
+ */
+export function solveDecisionTargets(inputs, taxCfg, targetRealAnnualPct = 0) {
+  const baseRes = calculatePropertyRoi(inputs, taxCfg);
+  const currentVal = baseRes.roiRiilTahunanPct;
+  const target = Number(targetRealAnnualPct) || 0;
+  const sudahMelampaui = currentVal !== null && currentVal >= target;
+
+  const evalMetric = (patch) => {
+    const r = calculatePropertyRoi({ ...inputs, ...patch }, taxCfg);
+    return r.roiRiilTahunanPct;
+  };
+
+  // Bisection generik monoton naik (high -> hasil lebih tinggi) atau turun (invert = true)
+  const bisect = (lo, hi, getter, ascending = true) => {
+    const vLo = getter(lo);
+    const vHi = getter(hi);
+    if (vLo === null || vHi === null) return null;
+    if (ascending) {
+      if (vHi < target) return null;
+      if (vLo >= target) return lo;
+    } else {
+      if (vLo < target) return null;
+      if (vHi >= target) return hi;
+    }
+    let a = lo;
+    let b = hi;
+    for (let i = 0; i < 36; i += 1) {
+      const m = 0.5 * (a + b);
+      const vm = getter(m);
+      if (vm === null) return null;
+      if (ascending) {
+        if (vm >= target) b = m;
+        else a = m;
+      } else {
+        if (vm >= target) a = m;
+        else b = m;
+      }
+    }
+    return ascending ? b : a;
+  };
+
+  const harga0 = Math.max(Number(inputs.hargaBeli) || 0, 1);
+  // Harga lebih rendah -> ROI lebih tinggi (descending)
+  const hargaMaks = bisect(
+    harga0 * 0.25,
+    harga0 * 1.8,
+    (h) => evalMetric({ hargaBeli: h }),
+    false
+  );
+  const diskonNegoPct = hargaMaks !== null ? ((hargaMaks / harga0) - 1) * 100 : null;
+
+  // Sewa lebih tinggi -> ROI lebih tinggi (ascending)
+  const sewaMin = bisect(
+    0,
+    harga0 * 0.03,
+    (s) => evalMetric({ sewaBulanan: s }),
+    true
+  );
+
+  // Pertumbuhan harga lebih tinggi -> ROI lebih tinggi (ascending)
+  const growthMin = bisect(
+    -5,
+    25,
+    (g) => evalMetric({ pertumbuhanHargaPct: g }),
+    true
+  );
+
+  return {
+    targetRealAnnualPct: target,
+    roiSaatIniPct: currentVal,
+    sudahMelampaui,
+    hargaBeliMaksIdr: hargaMaks !== null ? Math.round(hargaMaks) : null,
+    diskonNegoPct: diskonNegoPct !== null ? Number(diskonNegoPct.toFixed(1)) : null,
+    sewaBulananMinIdr: sewaMin !== null ? Math.round(sewaMin) : null,
+    pertumbuhanMinPct: growthMin !== null ? Number(growthMin.toFixed(2)) : null,
+  };
+}
+
+/**
+ * Simulasi Beli (properti + KPR/tunai) vs Sewa + Investasikan modal awal & selisih kas.
+ * Jika pengguna belum memasukkan sewa properti, dipakai asumsi pasar 4%/thn dari harga beli
+ * dengan flag eksplisit `sewaPembandingAsumsi = true`.
+ */
+export function compareBuyVsRent(inputs, roiRes, altNominalAnnualPct, taxCfg) {
+  const years = Math.max(Math.round(Number(inputs.periodeTahun) || 1), 1);
+  const altRate = Number(altNominalAnnualPct) / 100;
+  const inflasi = (Number(inputs.inflasiPct) || 0) / 100;
+  const sewaPembandingAsumsi = !(Number(inputs.sewaBulanan) > 0);
+  const sewaBln0 = sewaPembandingAsumsi
+    ? Math.round((Math.max(Number(inputs.hargaBeli) || 0, 0) * 0.04) / 12)
+    : Number(inputs.sewaBulanan);
+
+  let portofolioSewa = roiRes.modalAwal;
+  let kasKumulatifBeli = 0;
+  const seriTahunan = [];
+  let tahunBeliMenang = null;
+
+  for (let t = 1; t <= years; t += 1) {
+    const row = roiRes.tahunan[t - 1];
+    // Total pengeluaran tunai beli tahun t (cicilan + IPL + PBB) — dibandingkan sewa tahun t
+    const biayaBeliTunai = row.cicilan + row.ipl + row.pbb;
+    const sewaTahunT = sewaBln0 * 12 * Math.pow(1 + inflasi, t - 1);
+    const kontribusiEkstraKeSewa = biayaBeliTunai - sewaTahunT;
+
+    portofolioSewa = portofolioSewa * (1 + altRate) + kontribusiEkstraKeSewa;
+    // Pada sisi Beli, bila properti tidak disewakan oleh investor sendiri, biaya hunian = biayaBeliTunai
+    // dan nilai kekayaan akhir = hasil jual bersih. Bila disewakan, arusKasBersih masuk ke kas kumulatif.
+    kasKumulatifBeli += sewaPembandingAsumsi ? 0 : row.arusKasBersih;
+    const kekayaanBeli = row.hasilJualBersih + kasKumulatifBeli;
+    const kekayaanSewa = portofolioSewa;
+
+    if (tahunBeliMenang === null && kekayaanBeli >= kekayaanSewa) {
+      tahunBeliMenang = t;
+    }
+
+    seriTahunan.push({
+      tahun: t,
+      kekayaanBeli,
+      kekayaanSewa,
+      selisih: kekayaanBeli - kekayaanSewa,
+    });
+  }
+
+  const last = seriTahunan[seriTahunan.length - 1];
+  return {
+    sewaBulananPembanding: sewaBln0,
+    sewaPembandingAsumsi,
+    altNominalAnnualPct: Number(altNominalAnnualPct),
+    seriTahunan,
+    tahunBeliMenang,
+    kekayaanBeliAkhir: last.kekayaanBeli,
+    kekayaanSewaAkhir: last.kekayaanSewa,
+    selisihAkhirIdr: last.selisih,
+    pajakRef: taxCfg?.pajak_aset_pembanding?.deposito_pph_final?.tarif ?? 0.2,
+  };
 }
