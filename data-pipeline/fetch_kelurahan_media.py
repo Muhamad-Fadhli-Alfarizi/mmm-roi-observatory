@@ -28,7 +28,7 @@ IMG_DIR = ROOT / "docs" / "assets" / "kelurahan"
 OUT_JSON = ROOT / "docs" / "data" / "kelurahan-media.json"
 
 IMG_DIR.mkdir(parents=True, exist_ok=True)
-UA = "JakartaPropertyROIObservatory/1.0 (https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory)"
+UA = "JakartaPropertyROIObservatory/1.0 (https://github.com/Muhamad-Fadhli-Alfarizi/jakarta-property-roi)"
 ALLOWED_LICENSE_RE = re.compile(r"(cc0|cc[- ]by|public domain|pdm|no restrictions)", re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
 

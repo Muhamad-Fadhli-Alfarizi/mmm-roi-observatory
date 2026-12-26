@@ -229,7 +229,7 @@ total_samples <- sum(vapply(kota_out, function(w) w$n_listing + w$n_sewa + w$n_n
 out_obj <- list(
   metadata = list(
     sumber = "Agregasi sampel sah pengguna (data/user/*.csv) — bukan scraping portal",
-    url = "https://github.com/Muhamad-Fadhli-Alfarizi/mmm-roi-observatory/tree/main/data/templates",
+    url = "https://github.com/Muhamad-Fadhli-Alfarizi/jakarta-property-roi/tree/main/data/templates",
     lisensi = "Data milik pengguna / rujukan publik tercantum di kolom sumber_url",
     tanggal_pengambilan = format(today_date, "%Y-%m-%d"),
     periode = if (total_samples > 0) "Sesuai tanggal_catat pada CSV pengguna" else "Belum ada sampel pengguna",
