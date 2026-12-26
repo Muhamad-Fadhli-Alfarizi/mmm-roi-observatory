@@ -72,11 +72,14 @@ function formatScaleBound(val, metricKey) {
   return fmtPct(val, 1, true);
 }
 
-export function renderMapLegend(container, metricKey, scale, showContext = true) {
+export function renderMapLegend(container, metricKey, scale, contextMode = 'off') {
   if (!container) return;
-  const transitHtml = showContext
+  const mode = contextMode === true ? 'full' : contextMode === false ? 'off' : (contextMode || 'off');
+  const transitHtml = mode === 'full'
     ? `<span class="legend-sep" aria-hidden="true"></span><span class="legend-dot" title="Jalur &amp; stasiun MRT/LRT/KRL + tol (OpenStreetMap ODbL)"><i class="legend-transit-line"></i><span>MRT/LRT/KRL</span></span>`
-    : '';
+    : mode === 'artery'
+      ? `<span class="legend-sep" aria-hidden="true"></span><span class="legend-dot" title="Jaringan jalan arteri/tol utama (OpenStreetMap ODbL)"><i class="legend-artery-line"></i><span>Arteri</span></span>`
+      : '';
 
   if (metricKey === 'lisa') {
     container.innerHTML = `<div class="legend-lisa-list">

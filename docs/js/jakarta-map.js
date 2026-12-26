@@ -281,9 +281,11 @@ export function createCityLightMap({
     meta.bbox = unionBbox(meta.items);
   }
 
-  // M5: Saring segmen mikro depo/putaran LRT (< 0,004° ≈ 400 m) agar tak muncul bintik putih
-  const transitLines = [];
-  const arteryLines = [];
+  // M5: Saring segmen mikro depo/putaran LRT (< 0,004° ≈ 400 m) & gabung ke 2 Path2D untuk 2x stroke/frame
+  const transitMergedPath = new Path2D();
+  const arteryMergedPath = new Path2D();
+  let hasTransitLines = false;
+  let hasArteryLines = false;
   for (const f of contextLinesGeojson?.features || []) {
     const p2d = buildLinePath(f.geometry);
     if (f.properties?.k === 't') {
@@ -295,9 +297,13 @@ export function createCityLightMap({
         if (c[1] < minY) minY = c[1];
         if (c[1] > maxY) maxY = c[1];
       }
-      if (Math.hypot(maxX - minX, maxY - minY) >= 0.004) transitLines.push(p2d);
+      if (Math.hypot(maxX - minX, maxY - minY) >= 0.004) {
+        transitMergedPath.addPath(p2d);
+        hasTransitLines = true;
+      }
     } else {
-      arteryLines.push(p2d);
+      arteryMergedPath.addPath(p2d);
+      hasArteryLines = true;
     }
   }
 
@@ -327,11 +333,19 @@ export function createCityLightMap({
   let needsRender = false;
   let currentScale = { minPos: 0, maxPos: 1, minNeg: 0, hasNeg: false, hasData: false };
   let currentScope = 'mainland'; // 'mainland' | 'kep_seribu'
-  let showContext = true;
+  let contextOverride = null; // null = otomatis per metrik | true = paksa full | false = paksa off
   let hoveredKota = null;
   let activeKota = null;
   let filterMatchSet = null;
   let stationFocus = null;
+
+  function effectiveContextMode() {
+    if (contextOverride === true) return 'full';
+    if (contextOverride === false) return 'off';
+    if (stationFocus || currentMetric === 'transit') return 'full';
+    if (currentMetric === 'amenities') return 'artery';
+    return 'off';
+  }
 
   // Pengukuran durasi frame riil (dapat dibaca saat verifikasi performa)
   const drawSamples = [];
@@ -428,7 +442,12 @@ export function createCityLightMap({
     const t0 = performance.now();
     needsRender = false;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#070B14';
+
+    // Latar malam radial sangat halus agar siluet DKI Jakarta terasa hidup tanpa glow berlebihan
+    const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.48, Math.min(width, height) * 0.08, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+    bgGrad.addColorStop(0, '#0A1120');
+    bgGrad.addColorStop(1, '#050912');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
@@ -437,6 +456,8 @@ export function createCityLightMap({
     ctx.translate(-cam.cx, -cam.cy);
 
     const invS = 1 / cam.scale;
+    const [vMinX, vMinY] = screenToWorld(-20, -20);
+    const [vMaxX, vMaxY] = screenToWorld(width + 20, height + 20);
     const items = activeItems();
     const isLit = Boolean(currentScale.hasData);
     const hasSelection = Boolean(selectedKode && kelByKode.has(selectedKode) && (kelByKode.get(selectedKode).isKep === (currentScope === 'kep_seribu')));
@@ -444,6 +465,17 @@ export function createCityLightMap({
     const lisaByKode = currentAnalysis?.lisaByKode || {};
     const selectedSw = hasSelection ? spatialWeights?.kelurahan?.[selectedKode] : null;
     const neighborSet = new Set((selectedSw?.tetangga || []).map((e) => e[0]));
+    const ctxMode = effectiveContextMode();
+
+    // Siluet daratan tipis di bawah poligon Jakarta untuk pemisahan figure-ground
+    if (currentScope === 'mainland') {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#0B1222';
+      ctx.fill(mainlandClipPath);
+      ctx.restore();
+    }
 
     // M3 / Opsi A: Garis batas adaptif + separator 5 kota tegas tanpa teks menempel
     const kelStrokeBase = isLit ? 'rgba(7, 11, 20, 0.50)' : '#283654';
@@ -451,10 +483,12 @@ export function createCityLightMap({
     const kecStrokeBase = isLit ? 'rgba(7, 11, 20, 0.72)' : '#3B4F78';
     const kecWidthBase = isLit ? 0.9 : 1.0;
 
-    // 1. Poligon kelurahan (dipisahkan ketat per scope: mainland vs Kep. Seribu)
+    // 1. Poligon kelurahan dengan viewport frustum culling
     for (let i = 0; i < items.length; i += 1) {
       const it = items[i];
       if (it.kode === selectedKode) continue;
+      const b = it.bbox;
+      if (b[2] < vMinX || b[0] > vMaxX || b[3] < vMinY || b[1] > vMaxY) continue;
       const m = metricByKode.get(it.kode);
       const val = getMetricValue(m, lisaByKode[it.kode], currentMetric, transitKelMap[it.kode], amenityKelMap[it.kode]);
       const fill = colorForValue(val, currentScale, currentMetric);
@@ -497,36 +531,39 @@ export function createCityLightMap({
       ctx.stroke(it.path);
     }
 
-    // 2. Konteks ringan lokal (netral, BUKAN cyan agar cyan eksklusif untuk negatif & pembanding)
-    if (showContext && currentScope === 'mainland') {
+    // 2. Konteks ringan lokal adaptif (off / artery / full) memakai Path2D gabungan
+    if (ctxMode !== 'off' && currentScope === 'mainland') {
       ctx.save();
       ctx.clip(mainlandClipPath);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      ctx.globalAlpha = hasSelection ? 0.26 : (focusKotaId ? 0.35 : 0.88);
-      if (arteryLines.length) {
-        ctx.strokeStyle = 'rgba(148, 163, 194, 0.16)';
-        ctx.lineWidth = 0.85 * invS;
-        for (let i = 0; i < arteryLines.length; i += 1) ctx.stroke(arteryLines[i]);
+      ctx.globalAlpha = hasSelection ? 0.26 : (focusKotaId ? 0.35 : 0.92);
+      if (hasArteryLines) {
+        ctx.strokeStyle = ctxMode === 'artery' ? 'rgba(196, 206, 226, 0.20)' : 'rgba(148, 163, 194, 0.16)';
+        ctx.lineWidth = (ctxMode === 'artery' ? 0.95 : 0.85) * invS;
+        ctx.stroke(arteryMergedPath);
       }
-      if (transitLines.length) {
-        ctx.setLineDash([4 * invS, 3 * invS]);
-        ctx.strokeStyle = 'rgba(196, 206, 226, 0.34)';
-        ctx.lineWidth = 1.2 * invS;
-        for (let i = 0; i < transitLines.length; i += 1) ctx.stroke(transitLines[i]);
-        ctx.setLineDash([]);
-      }
-      if (stationWorldPts.length) {
-        const sr = (currentMetric === 'transit' ? 2.4 : 1.7) * invS;
-        ctx.fillStyle = currentMetric === 'transit' ? '#EAEEF6' : 'rgba(196, 206, 226, 0.68)';
-        ctx.strokeStyle = '#070B14';
-        ctx.lineWidth = 0.8 * invS;
-        for (let i = 0; i < stationWorldPts.length; i += 1) {
-          const sp = stationWorldPts[i];
-          ctx.beginPath();
-          ctx.arc(sp.wx, sp.wy, sr, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+      if (ctxMode === 'full') {
+        if (hasTransitLines) {
+          ctx.setLineDash([4 * invS, 3 * invS]);
+          ctx.strokeStyle = 'rgba(196, 206, 226, 0.38)';
+          ctx.lineWidth = 1.25 * invS;
+          ctx.stroke(transitMergedPath);
+          ctx.setLineDash([]);
+        }
+        if (stationWorldPts.length) {
+          const sr = (currentMetric === 'transit' ? 2.5 : 1.8) * invS;
+          ctx.fillStyle = currentMetric === 'transit' ? '#EAEEF6' : 'rgba(196, 206, 226, 0.72)';
+          ctx.strokeStyle = '#070B14';
+          ctx.lineWidth = 0.85 * invS;
+          for (let i = 0; i < stationWorldPts.length; i += 1) {
+            const sp = stationWorldPts[i];
+            if (sp.wx < vMinX || sp.wx > vMaxX || sp.wy < vMinY || sp.wy > vMaxY) continue;
+            ctx.beginPath();
+            ctx.arc(sp.wx, sp.wy, sr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
         }
       }
       ctx.restore();
@@ -887,9 +924,12 @@ export function createCityLightMap({
     if (hit) {
       const m = metricByKode.get(hit.kode);
       const val = getMetricValue(m, lisaByKode[hit.kode], currentMetric, transitKelMap[hit.kode], amenityKelMap[hit.kode]);
-      onHover?.(m, sx, sy, formatValue ? formatValue(val, currentMetric) : String(val ?? 'Belum tersedia'));
+      onHover?.(m, sx, sy, formatValue ? formatValue(val, currentMetric) : String(val ?? 'Belum tersedia'), {
+        transit: transitKelMap[hit.kode] || null,
+        amenity: amenityKelMap[hit.kode] || null,
+      });
     } else {
-      onHover?.(null, sx, sy, '');
+      onHover?.(null, sx, sy, '', null);
     }
   });
 
@@ -1016,8 +1056,9 @@ export function createCityLightMap({
     animateCamera(fitTargetForBbox(kotaMetaMap.get(wid).bbox, 0.88), 850);
   }
 
-  function setShowContext(visible) {
-    showContext = Boolean(visible);
+  function setShowContext(modeOrBool) {
+    if (modeOrBool === null || modeOrBool === 'auto') contextOverride = null;
+    else contextOverride = Boolean(modeOrBool);
     scheduleDraw();
   }
 
@@ -1089,6 +1130,7 @@ export function createCityLightMap({
   return {
     setMetric(m) {
       currentMetric = m;
+      contextOverride = null;
       currentScale = computeColorScale();
       scheduleDraw();
       return currentScale;
@@ -1102,7 +1144,8 @@ export function createCityLightMap({
       return currentScale;
     },
     setShowContext,
-    getShowContext: () => showContext,
+    getShowContext: () => effectiveContextMode() !== 'off',
+    getContextMode: () => effectiveContextMode(),
     setFilterMatches,
     focusStationRadius,
     clearStationRadius,

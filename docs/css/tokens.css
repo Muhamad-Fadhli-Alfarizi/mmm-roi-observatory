@@ -26,6 +26,8 @@
   --bg-1: #0D1424;
   --bg-2: #141D33;
   --line: #24304D;
+  --line-strong: #2F4066;
+  --surface-hi: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 
   /* Teks (kontras >= 4,5:1 terhadap --bg-0 / --bg-1 / --bg-2) */
   --text-1: #EAEEF6;

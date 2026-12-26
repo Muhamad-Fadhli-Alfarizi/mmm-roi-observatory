@@ -284,6 +284,7 @@ function activateStationRadius(station, radiusKm = 1.5) {
   matches.sort((a, b) => a.distKm - b.distKm);
   state.activeStation = { station, radiusKm, matches };
   state.map?.focusStationRadius(station, radiusKm, new Set(matches.map((m) => m.item.kode_kel)));
+  syncContextControlUi();
   if (state.activeTab !== 'wilayah') switchTab('wilayah');
   else refreshWilayahPanel();
 }
@@ -293,6 +294,7 @@ function clearStationMode(resetMap = false) {
   state.map?.clearStationRadius();
   state.map?.setFilterMatches(isScreenerActive() ? new Set(computeScreenerMatches().map((k) => k.kode_kel)) : null);
   if (resetMap) state.map?.resetView(true);
+  syncContextControlUi();
   refreshWilayahPanel();
 }
 
@@ -400,13 +402,29 @@ function updateLisaButtonVisibility() {
   }
 }
 
+function syncContextControlUi() {
+  const mode = state.map?.getContextMode?.() || 'off';
+  const btn = document.getElementById('btn-toggle-transit');
+  if (btn) {
+    const active = mode !== 'off';
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.title = mode === 'full'
+      ? 'Menampilkan jalur MRT/LRT/KRL, stasiun & arteri (klik untuk sembunyikan)'
+      : mode === 'artery'
+        ? 'Menampilkan arteri/tol tipis untuk konteks fasilitas (klik untuk tampilkan jalur rel)'
+        : 'Overlay jalur disembunyikan otomatis agar peta bersih (klik untuk tampilkan)';
+  }
+  renderMapLegend(document.getElementById('map-legend'), state.activeMetric, state.map?.getScale(), mode);
+}
+
 function setMetric(metricKey) {
   state.activeMetric = VALID_METRICS.has(metricKey) ? metricKey : 'harga';
   document.querySelectorAll('[data-metric]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.metric === state.activeMetric);
   });
-  const scale = state.map?.setMetric(state.activeMetric);
-  renderMapLegend(document.getElementById('map-legend'), state.activeMetric, scale, state.showContext);
+  state.map?.setMetric(state.activeMetric);
+  syncContextControlUi();
   writeHashState();
 }
 
@@ -917,13 +935,13 @@ function wireEvents() {
     btn.addEventListener('click', () => setMetric(btn.dataset.metric));
   });
 
-  // Toggle jalur MRT/LRT & tol
-  document.getElementById('btn-toggle-transit')?.addEventListener('click', (e) => {
-    state.showContext = !state.showContext;
-    e.currentTarget.classList.toggle('is-active', state.showContext);
-    e.currentTarget.setAttribute('aria-pressed', String(state.showContext));
-    state.map?.setShowContext(state.showContext);
-    renderMapLegend(document.getElementById('map-legend'), state.activeMetric, state.map?.getScale(), state.showContext);
+  // Toggle jalur MRT/LRT/KRL & tol (override manual atas smart layering)
+  document.getElementById('btn-toggle-transit')?.addEventListener('click', () => {
+    const curMode = state.map?.getContextMode?.() || 'off';
+    const nextOn = curMode !== 'full';
+    state.showContext = nextOn;
+    state.map?.setShowContext(nextOn);
+    syncContextControlUi();
   });
 
   // Onboarding pill ringan
@@ -1237,16 +1255,22 @@ async function boot() {
     selectedKodeKel: state.selectedKodeKel,
     formatValue: formatMetricValue,
     onSelect: (kode) => selectKelurahan(kode, true),
-    onHover: (item, sx, sy, valText) => {
+    onHover: (item, sx, sy, valText, extra = null) => {
       if (!tooltip) return;
       if (!item) { tooltip.hidden = true; return; }
       const isEmpty = valText === 'Data belum tersedia';
+      let subLine = item.nama_kec;
+      if (state.activeMetric === 'transit' && extra?.transit?.st) {
+        subLine = `${extra.transit.st} (${extra.transit.m}) · ${fmtNum(extra.transit.d, 1)} km`;
+      } else if (state.activeMetric === 'amenities' && extra?.amenity?.d_rs !== null && extra?.amenity?.d_rs !== undefined) {
+        subLine = `RS ${fmtNum(extra.amenity.d_rs, 1)} km · Mal ${fmtNum(extra.amenity.d_ml, 1)} km`;
+      }
       tooltip.innerHTML = `<div class="map-tooltip-name">${item.nama_kel}</div>
-        <div class="map-tooltip-meta">${item.nama_kec}</div>
+        <div class="map-tooltip-meta">${subLine}</div>
         <div class="map-tooltip-val ${isEmpty ? 'is-muted' : ''}">${valText}</div>`;
       tooltip.hidden = false;
       const stageRect = tooltip.parentElement.getBoundingClientRect();
-      const tx = Math.min(stageRect.width - 180, Math.max(10, sx + 14));
+      const tx = Math.min(stageRect.width - 210, Math.max(10, sx + 14));
       const ty = Math.min(stageRect.height - 64, Math.max(10, sy - 10));
       tooltip.style.left = `${tx}px`;
       tooltip.style.top = `${ty}px`;
@@ -1257,7 +1281,7 @@ async function boot() {
   document.querySelectorAll('[data-metric]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.metric === state.activeMetric);
   });
-  renderMapLegend(document.getElementById('map-legend'), state.activeMetric, state.map.getScale(), state.showContext);
+  syncContextControlUi();
   updateLisaButtonVisibility();
   resetCalcDefaults();
   renderSourcesPopover(document.getElementById('sources-popover-body'), state.taxCfg, () => {
