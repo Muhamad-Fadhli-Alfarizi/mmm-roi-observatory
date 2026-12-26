@@ -15,7 +15,7 @@ function fmtId(val, digits = 1) {
   return Number(val).toFixed(digits).replace('.', ',');
 }
 
-/** Sparkline garis tipis 1.5px + titik akhir + label min/maks. */
+/** Sparkline garis tipis 1.6px + titik akhir + label min/maks. */
 export function renderSparklineSvg(container, values, { labels = [], color = '#FFB547', height = 56, suffix = '', compareValues = null } = {}) {
   if (!container) return;
   const clean = (values || []).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);
@@ -48,7 +48,7 @@ export function renderSparklineSvg(container, values, { labels = [], color = '#F
   let pathCmp = '';
   if (compareValues && compareValues.length >= 2) {
     const cPts = toPts(compareValues.filter((v) => v !== null && Number.isFinite(Number(v))).map(Number));
-    pathCmp = `<path d="${cPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="#5CC8D7" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.85"/>`;
+    pathCmp = `<path d="${cPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="#5CC8D7" stroke-width="1.25" stroke-dasharray="3 3" opacity="0.9"/>`;
   }
 
   const startLbl = labels[0] || '';
@@ -56,12 +56,12 @@ export function renderSparklineSvg(container, values, { labels = [], color = '#F
 
   container.innerHTML = `
     <svg viewBox="0 0 ${w} ${height + 16}" role="img" aria-label="Tren historis">
-      <line x1="${padX}" y1="${height - padY}" x2="${w - padX}" y2="${height - padY}" stroke="#24304D" stroke-width="1"/>
+      <line x1="${padX}" y1="${height - padY}" x2="${w - padX}" y2="${height - padY}" stroke="rgba(148,172,212,0.2)" stroke-width="1"/>
       ${pathCmp}
-      <path d="${pathMain}" fill="none" stroke="${esc(color)}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.8" fill="${esc(color)}"/>
-      <text x="${padX}" y="${height + 11}" fill="#7683A0" font-family="Geist Mono, monospace" font-size="10">${esc(startLbl)} · ${fmtId(minV)}${esc(suffix)}</text>
-      <text x="${w - padX}" y="${height + 11}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="10">${esc(endLbl)} · ${fmtId(clean[clean.length - 1])}${esc(suffix)}</text>
+      <path d="${pathMain}" fill="none" stroke="${esc(color)}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="${esc(color)}"/>
+      <text x="${padX}" y="${height + 11}" fill="#7D8DA8" font-family="Geist Mono, monospace" font-size="10">${esc(startLbl)} · ${fmtId(minV)}${esc(suffix)}</text>
+      <text x="${w - padX}" y="${height + 11}" fill="#A6B4CC" text-anchor="end" font-family="Geist Mono, monospace" font-size="10">${esc(endLbl)} · ${fmtId(clean[clean.length - 1])}${esc(suffix)}</text>
     </svg>`;
 }
 
@@ -101,8 +101,8 @@ export function renderIhprChartSvg(container, jabRows, nasMap) {
   const gridHtml = uniqueTicks
     .map((tv) => {
       const y = yFor(tv);
-      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#24304D" stroke-width="0.8" stroke-dasharray="2 3"/>
-        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7E8CA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${tv}</text>`;
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,172,212,0.18)" stroke-width="0.9" stroke-dasharray="2 3"/>
+        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7D8DA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${tv}</text>`;
     })
     .join('');
 
@@ -121,16 +121,16 @@ export function renderIhprChartSvg(container, jabRows, nasMap) {
     <div class="chart-hover-wrap" id="ihpr-hover-wrap">
       <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik IHPR 2022–2026 Jabodebek-Banten dibanding Nasional, basis 2018=100">
         ${gridHtml}
-        <path d="${nasPath}" fill="none" stroke="#5CC8D7" stroke-width="1.35" stroke-dasharray="4 3" opacity="0.9"/>
-        <path d="${jabPath}" fill="none" stroke="#FFB547" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.jab).toFixed(1)}" r="2.8" fill="#FFB547"/>
-        ${last.nas !== null ? `<circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.nas).toFixed(1)}" r="2.4" fill="#5CC8D7"/>` : ''}
-        <line id="ihpr-guide" x1="0" y1="${padT}" x2="0" y2="${padT + drawH}" stroke="#7E8CA8" stroke-width="0.9" stroke-dasharray="2 2" opacity="0"/>
-        <circle id="ihpr-dot-jab" cx="0" cy="0" r="3.4" fill="#FFB547" stroke="#0D1424" stroke-width="1.2" opacity="0"/>
-        <circle id="ihpr-dot-nas" cx="0" cy="0" r="3.0" fill="#5CC8D7" stroke="#0D1424" stroke-width="1.2" opacity="0"/>
-        <text x="${padL}" y="${h - 4}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[0].short)}</text>
-        <text x="${(padL + drawW / 2).toFixed(1)}" y="${h - 4}" fill="#7E8CA8" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[Math.floor(ptsData.length / 2)].short)}</text>
-        <text x="${w - padR}" y="${h - 4}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${esc(last.short)}</text>
+        <path d="${nasPath}" fill="none" stroke="#5CC8D7" stroke-width="1.45" stroke-dasharray="4 3" opacity="0.92"/>
+        <path d="${jabPath}" fill="none" stroke="#FFB547" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.jab).toFixed(1)}" r="3" fill="#FFB547"/>
+        ${last.nas !== null ? `<circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.nas).toFixed(1)}" r="2.6" fill="#5CC8D7"/>` : ''}
+        <line id="ihpr-guide" x1="0" y1="${padT}" x2="0" y2="${padT + drawH}" stroke="#7D8DA8" stroke-width="0.9" stroke-dasharray="2 2" opacity="0"/>
+        <circle id="ihpr-dot-jab" cx="0" cy="0" r="3.6" fill="#FFB547" stroke="#0B1220" stroke-width="1.4" opacity="0"/>
+        <circle id="ihpr-dot-nas" cx="0" cy="0" r="3.2" fill="#5CC8D7" stroke="#0B1220" stroke-width="1.4" opacity="0"/>
+        <text x="${padL}" y="${h - 4}" fill="#7D8DA8" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[0].short)}</text>
+        <text x="${(padL + drawW / 2).toFixed(1)}" y="${h - 4}" fill="#7D8DA8" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[Math.floor(ptsData.length / 2)].short)}</text>
+        <text x="${w - padR}" y="${h - 4}" fill="#A6B4CC" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${esc(last.short)}</text>
         <rect id="ihpr-hit" x="${padL}" y="${padT}" width="${drawW}" height="${drawH}" fill="transparent" style="cursor:crosshair;"/>
       </svg>
       <div class="chart-tooltip" id="ihpr-tooltip" hidden></div>
@@ -235,26 +235,26 @@ export function renderMonteCarloSvg(container, mcResult, { depositoRiilPct = nul
       const bw = Math.max(1.5, x2 - x1 - 1.4);
       const bh = Math.max(1.5, (b.pct / maxPct) * chartH);
       const y = axisY - bh;
-      const fill = b.mid < p10 ? '#5CC8D7' : b.mid > p90 ? '#FFE2A8' : '#FFB547';
-      const op = b.mid < p10 ? 0.55 : b.mid > p90 ? 0.72 : 0.80;
-      return `<rect x="${(x1 + 0.7).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" fill-opacity="${op}" rx="1"/>`;
+      const fill = b.mid < p10 ? '#5CC8D7' : b.mid > p90 ? '#FFE1A6' : '#FFB547';
+      const op = b.mid < p10 ? 0.62 : b.mid > p90 ? 0.80 : 0.84;
+      return `<rect x="${(x1 + 0.7).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" fill-opacity="${op}" rx="1.5"/>`;
     })
     .join('');
 
   // Garis acuan 0% (impas) & deposito riil
   const refZero = minX <= 0 && maxX >= 0
-    ? `<line x1="${xFor(0).toFixed(1)}" y1="${padT - 2}" x2="${xFor(0).toFixed(1)}" y2="${axisY + 2}" stroke="#EAEEF6" stroke-width="1" stroke-dasharray="2 2" opacity="0.55"/>`
+    ? `<line x1="${xFor(0).toFixed(1)}" y1="${padT - 2}" x2="${xFor(0).toFixed(1)}" y2="${axisY + 2}" stroke="#EFF3FA" stroke-width="1" stroke-dasharray="2 2" opacity="0.52"/>`
     : '';
   const hasDep = depositoRiilPct !== null && Number.isFinite(depositoRiilPct) && depositoRiilPct >= minX && depositoRiilPct <= maxX;
   const refDep = hasDep
-    ? `<line x1="${xFor(depositoRiilPct).toFixed(1)}" y1="${padT - 2}" x2="${xFor(depositoRiilPct).toFixed(1)}" y2="${axisY + 2}" stroke="#A3AEC6" stroke-width="1.2" stroke-dasharray="4 2"/>`
+    ? `<line x1="${xFor(depositoRiilPct).toFixed(1)}" y1="${padT - 2}" x2="${xFor(depositoRiilPct).toFixed(1)}" y2="${axisY + 2}" stroke="#A6B4CC" stroke-width="1.2" stroke-dasharray="4 2"/>`
     : '';
 
   // Penanda P10 / P50 / P90 sejajar di x nilainya + cegah tabrakan horizontal minimum 58px
   const markers = [
     { key: 'P10', val: p10, color: '#5CC8D7', x: xFor(p10) },
     { key: 'P50', val: p50, color: '#FFB547', x: xFor(p50) },
-    { key: 'P90', val: p90, color: '#FFE2A8', x: xFor(p90) },
+    { key: 'P90', val: p90, color: '#FFE1A6', x: xFor(p90) },
   ];
   const minGap = 62;
   const labelXs = markers.map((m) => Math.max(28, Math.min(w - 28, m.x)));
@@ -281,8 +281,8 @@ export function renderMonteCarloSvg(container, mcResult, { depositoRiilPct = nul
     const tx = padL + t * drawW;
     const anchor = t === 0 ? 'start' : t === 1 ? 'end' : 'middle';
     const txt = `${v < 0 ? '−' : ''}${fmtId(Math.abs(v), 0)}%`;
-    return `<line x1="${tx.toFixed(1)}" y1="${axisY}" x2="${tx.toFixed(1)}" y2="${axisY + 3}" stroke="#24304D" stroke-width="1"/>
-      <text x="${tx.toFixed(1)}" y="${h - 2}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9" text-anchor="${anchor}">${txt}</text>`;
+    return `<line x1="${tx.toFixed(1)}" y1="${axisY}" x2="${tx.toFixed(1)}" y2="${axisY + 3}" stroke="rgba(148,172,212,0.28)" stroke-width="1"/>
+      <text x="${tx.toFixed(1)}" y="${h - 2}" fill="#7D8DA8" font-family="Geist Mono, monospace" font-size="9" text-anchor="${anchor}">${txt}</text>`;
   }).join('');
 
   const nSim = Number(mcResult.iterations || 2000).toLocaleString('id-ID');
@@ -290,7 +290,7 @@ export function renderMonteCarloSvg(container, mcResult, { depositoRiilPct = nul
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribusi Monte Carlo ${nSim} simulasi: P10 ${fmtId(p10)}%, P50 ${fmtId(p50)}%, P90 ${fmtId(p90)}%">
       <title>${nSim} simulasi Monte Carlo (seed ${mcResult.seed || 2026}) — ROI riil tahunan (%/thn)</title>
       ${bars}
-      <line x1="${padL}" y1="${axisY}" x2="${w - padR}" y2="${axisY}" stroke="#24304D" stroke-width="1"/>
+      <line x1="${padL}" y1="${axisY}" x2="${w - padR}" y2="${axisY}" stroke="rgba(148,172,212,0.28)" stroke-width="1"/>
       ${refZero}
       ${refDep}
       ${markerHtml}
@@ -299,7 +299,7 @@ export function renderMonteCarloSvg(container, mcResult, { depositoRiilPct = nul
     <div class="mc-legend" title="${nSim} simulasi deterministik (seed ${mcResult.seed || 2026})">
       <span><i style="background:#5CC8D7;"></i>P10</span>
       <span><i style="background:#FFB547;"></i>P50</span>
-      <span><i style="background:#FFE2A8;"></i>P90</span>
+      <span><i style="background:#FFE1A6;"></i>P90</span>
       <span><i class="mc-dash-zero"></i>0% impas</span>
       ${hasDep ? `<span><i class="mc-dash-dep"></i>Deposito</span>` : ''}
       <span class="mc-nsim">${nSim} sim.</span>
@@ -332,21 +332,21 @@ export function renderAssetCompareSvg(container, propP50, propP10, propP90, asse
       const xv = xFor(r.val);
       const bx = Math.min(x0, xv);
       const bw = Math.max(2, Math.abs(xv - x0));
-      const color = r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#A3AEC6';
+      const color = r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#8BA0C2';
       const rangeLine = r.isProp
-        ? `<line x1="${xFor(propP10).toFixed(1)}" y1="${y + 8}" x2="${xFor(propP90).toFixed(1)}" y2="${y + 8}" stroke="#FFE2A8" stroke-width="1.5"/>`
+        ? `<line x1="${xFor(propP10).toFixed(1)}" y1="${y + 8}" x2="${xFor(propP90).toFixed(1)}" y2="${y + 8}" stroke="#FFE1A6" stroke-width="1.5"/>`
         : '';
       return `
-        <text x="0" y="${y + 12}" fill="${r.isProp ? '#EAEEF6' : '#A3AEC6'}" font-family="Geist, sans-serif" font-size="11">${esc(r.label)}</text>
-        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${bw.toFixed(1)}" height="8" rx="2" fill="${color}" fill-opacity="${r.isProp ? 0.9 : 0.65}"/>
+        <text x="0" y="${y + 12}" fill="${r.isProp ? '#EFF3FA' : '#A6B4CC'}" font-family="Geist, sans-serif" font-weight="${r.isProp ? 600 : 500}" font-size="11.5">${esc(r.label)}</text>
+        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${bw.toFixed(1)}" height="8" rx="3" fill="${color}" fill-opacity="${r.isProp ? 0.92 : 0.72}"/>
         ${rangeLine}
-        <text x="${w}" y="${y + 12}" fill="${r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#EAEEF6'}" text-anchor="end" font-family="Geist Mono, monospace" font-size="11">${r.val > 0 ? '+' : ''}${fmtId(r.val, 1)}%</text>`;
+        <text x="${w}" y="${y + 12}" fill="${r.isProp ? '#FFB547' : r.val < 0 ? '#5CC8D7' : '#EFF3FA'}" font-weight="${r.isProp ? 600 : 500}" text-anchor="end" font-family="Geist Mono, monospace" font-size="11">${r.val > 0 ? '+' : ''}${fmtId(r.val, 1)}%</text>`;
     })
     .join('');
 
   container.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan imbal hasil riil tahunan">
-      <line x1="${x0.toFixed(1)}" y1="2" x2="${x0.toFixed(1)}" y2="${h - 4}" stroke="#24304D" stroke-width="1"/>
+      <line x1="${x0.toFixed(1)}" y1="2" x2="${x0.toFixed(1)}" y2="${h - 4}" stroke="rgba(148,172,212,0.28)" stroke-width="1"/>
       ${body}
     </svg>`;
 }
@@ -367,23 +367,23 @@ export function renderMoranScatterSvg(container, spatialAnalysis) {
   const drawH = h - pad * 2;
   const xFor = (v) => pad + ((v + maxAbs) / (2 * maxAbs)) * drawW;
   const yFor = (v) => pad + (1 - (v + maxAbs) / (2 * maxAbs)) * drawH;
-  const colors = { HH: '#FFB547', HL: '#D98A33', LL: '#5CC8D7', LH: '#A3AEC6', NS: '#7683A0' };
+  const colors = { HH: '#FFB547', HL: '#D98A33', LL: '#5CC8D7', LH: '#A3AEC6', NS: '#5E708F' };
 
   const dots = rows
     .map((r) => {
-      const c = colors[r.klaster] || '#7683A0';
-      return `<circle cx="${xFor(r.z).toFixed(1)}" cy="${yFor(r.wz).toFixed(1)}" r="${r.klaster === 'NS' ? 2.6 : 3.8}" fill="${c}" fill-opacity="${r.klaster === 'NS' ? 0.6 : 0.95}"><title>${esc(r.nama_kel)} (${r.klaster}): Z=${fmtId(r.z, 2)}, WZ=${fmtId(r.wz, 2)}</title></circle>`;
+      const c = colors[r.klaster] || '#5E708F';
+      return `<circle cx="${xFor(r.z).toFixed(1)}" cy="${yFor(r.wz).toFixed(1)}" r="${r.klaster === 'NS' ? 2.6 : 3.9}" fill="${c}" fill-opacity="${r.klaster === 'NS' ? 0.55 : 0.95}"><title>${esc(r.nama_kel)} (${r.klaster}): Z=${fmtId(r.z, 2)}, WZ=${fmtId(r.wz, 2)}</title></circle>`;
     })
     .join('');
 
   container.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Moran scatterplot autokorelasi spasial">
-      <line x1="${pad}" y1="${yFor(0).toFixed(1)}" x2="${w - pad}" y2="${yFor(0).toFixed(1)}" stroke="#24304D" stroke-dasharray="3 3"/>
-      <line x1="${xFor(0).toFixed(1)}" y1="${pad}" x2="${xFor(0).toFixed(1)}" y2="${h - pad}" stroke="#24304D" stroke-dasharray="3 3"/>
-      <line x1="${xFor(-maxAbs).toFixed(1)}" y1="${yFor(-maxAbs * moranI).toFixed(1)}" x2="${xFor(maxAbs).toFixed(1)}" y2="${yFor(maxAbs * moranI).toFixed(1)}" stroke="#FFB547" stroke-width="1.3" opacity="0.8"/>
+      <line x1="${pad}" y1="${yFor(0).toFixed(1)}" x2="${w - pad}" y2="${yFor(0).toFixed(1)}" stroke="rgba(148,172,212,0.24)" stroke-dasharray="3 3"/>
+      <line x1="${xFor(0).toFixed(1)}" y1="${pad}" x2="${xFor(0).toFixed(1)}" y2="${h - pad}" stroke="rgba(148,172,212,0.24)" stroke-dasharray="3 3"/>
+      <line x1="${xFor(-maxAbs).toFixed(1)}" y1="${yFor(-maxAbs * moranI).toFixed(1)}" x2="${xFor(maxAbs).toFixed(1)}" y2="${yFor(maxAbs * moranI).toFixed(1)}" stroke="#FFB547" stroke-width="1.5" opacity="0.88"/>
       ${dots}
-      <text x="${w - pad}" y="${yFor(0) - 5}" fill="#7683A0" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Z</text>
-      <text x="${xFor(0) + 5}" y="${pad + 8}" fill="#7683A0" font-family="Geist Mono, monospace" font-size="9">W·Z</text>
+      <text x="${w - pad}" y="${yFor(0) - 5}" fill="#7D8DA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Z</text>
+      <text x="${xFor(0) + 5}" y="${pad + 8}" fill="#7D8DA8" font-family="Geist Mono, monospace" font-size="9">W·Z</text>
     </svg>`;
 }
 
@@ -404,17 +404,17 @@ export function renderBarListSvg(container, items) {
       const y = i * rowH + 2;
       const len = (Math.abs(it.value) / maxAbs) * (barW * 0.66);
       const bx = it.value < 0 ? zeroX - len : zeroX;
-      const color = it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#7683A0';
+      const color = it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#6A7FA3';
       return `
-        <text x="0" y="${y + 11}" fill="${it.highlight ? '#FFB547' : '#A3AEC6'}" font-family="Geist, sans-serif" font-size="10.5">${esc(it.label)}</text>
-        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${Math.max(2, len).toFixed(1)}" height="6" rx="1" fill="${color}"/>
-        <text x="${w}" y="${y + 11}" fill="${it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#EAEEF6'}" text-anchor="end" font-family="Geist Mono, monospace" font-size="10.5">${it.value > 0 ? '+' : ''}${fmtId(it.value, 2)}%</text>`;
+        <text x="0" y="${y + 11}" fill="${it.highlight ? '#FFE1A6' : '#A6B4CC'}" font-family="Geist, sans-serif" font-weight="${it.highlight ? 700 : 500}" font-size="11">${esc(it.label)}</text>
+        <rect x="${bx.toFixed(1)}" y="${y + 4}" width="${Math.max(2, len).toFixed(1)}" height="6" rx="2" fill="${color}"/>
+        <text x="${w}" y="${y + 11}" fill="${it.highlight ? '#FFB547' : it.value < 0 ? '#5CC8D7' : '#EFF3FA'}" font-weight="${it.highlight ? 600 : 500}" text-anchor="end" font-family="Geist Mono, monospace" font-size="10.5">${it.value > 0 ? '+' : ''}${fmtId(it.value, 2)}%</text>`;
     })
     .join('');
 
   container.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan 18 kota BI SHPR">
-      <line x1="${zeroX.toFixed(1)}" y1="0" x2="${zeroX.toFixed(1)}" y2="${h}" stroke="#24304D" stroke-width="1"/>
+      <line x1="${zeroX.toFixed(1)}" y1="0" x2="${zeroX.toFixed(1)}" y2="${h}" stroke="rgba(148,172,212,0.28)" stroke-width="1"/>
       ${rows}
     </svg>`;
 }
@@ -452,14 +452,14 @@ export function renderBuyVsRentSvg(container, bvr) {
   const ticks = [minV, (minV + maxV) / 2, maxV];
   const grid = ticks.map((tv) => {
     const y = yFor(tv);
-    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#24304D" stroke-width="0.8" stroke-dasharray="2 3"/>
-      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7E8CA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="8.5">${fmtM(tv)}</text>`;
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,172,212,0.18)" stroke-width="0.9" stroke-dasharray="2 3"/>
+      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7D8DA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="8.5">${fmtM(tv)}</text>`;
   }).join('');
 
   const pBeli = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(r.kekayaanBeli).toFixed(1)}`).join(' ');
   const pSewa = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(r.kekayaanSewa).toFixed(1)}`).join(' ');
   const winDot = bvr.tahunBeliMenang !== null
-    ? `<circle cx="${xFor(bvr.tahunBeliMenang - 1).toFixed(1)}" cy="${yFor(rows[bvr.tahunBeliMenang - 1].kekayaanBeli).toFixed(1)}" r="3.4" fill="#FFE2A8" stroke="#070B14" stroke-width="1.2"/>`
+    ? `<circle cx="${xFor(bvr.tahunBeliMenang - 1).toFixed(1)}" cy="${yFor(rows[bvr.tahunBeliMenang - 1].kekayaanBeli).toFixed(1)}" r="3.6" fill="#FFB547" stroke="#0B1220" stroke-width="1.4"/>`
     : '';
 
   const winText = bvr.selisihAkhirIdr >= 0
@@ -479,11 +479,11 @@ export function renderBuyVsRentSvg(container, bvr) {
     </div>
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Perbandingan kekayaan bersih beli dibanding sewa">
       ${grid}
-      <path d="${pSewa}" fill="none" stroke="#5CC8D7" stroke-width="1.4" stroke-dasharray="4 3"/>
-      <path d="${pBeli}" fill="none" stroke="#FFB547" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="${pSewa}" fill="none" stroke="#5CC8D7" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="${pBeli}" fill="none" stroke="#FFB547" stroke-width="1.95" stroke-linejoin="round"/>
       ${winDot}
-      <text x="${padL}" y="${h - 4}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9">Th 1</text>
-      <text x="${w - padR}" y="${h - 4}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Th ${rows.length}</text>
+      <text x="${padL}" y="${h - 4}" fill="#7D8DA8" font-family="Geist Mono, monospace" font-size="9">Th 1</text>
+      <text x="${w - padR}" y="${h - 4}" fill="#A6B4CC" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Th ${rows.length}</text>
     </svg>
     <div class="chart-caption">${winText} ${bvr.sewaPembandingAsumsi ? `(Asumsi sewa 4%/thn = Rp ${Math.round(bvr.sewaBulananPembanding).toLocaleString('id-ID')}/bln.)` : ''}</div>
     <div class="bvr-tipping">

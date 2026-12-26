@@ -81,10 +81,10 @@ summary:focus-visible,
   top: -80px;
   left: 12px;
   z-index: 999;
-  padding: 8px 12px;
+  padding: 8px 14px;
   border-radius: var(--radius-ctrl);
   background: var(--lamp);
-  color: var(--bg-0);
+  color: #060A12;
   font-size: var(--fs-12);
   font-weight: 600;
 }
@@ -101,7 +101,7 @@ summary:focus-visible,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-0);
+  background: #050912;
 }
 
 .side-panel {
@@ -110,7 +110,9 @@ summary:focus-visible,
   min-height: 0;
   height: 100%;
   background: var(--bg-1);
-  border-left: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--surface-hi), var(--shadow-card);
   overflow: hidden;
 }
 
@@ -121,7 +123,7 @@ summary:focus-visible,
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .panel-scroll::-webkit-scrollbar {
@@ -129,7 +131,7 @@ summary:focus-visible,
 }
 
 .panel-scroll::-webkit-scrollbar-thumb {
-  background: var(--line);
+  background: var(--line-strong);
   border-radius: 3px;
 }
 

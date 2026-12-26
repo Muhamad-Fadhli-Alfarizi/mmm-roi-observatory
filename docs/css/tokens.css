@@ -1,6 +1,7 @@
 /* ==========================================================================
-   TOKENS — JAKARTA PROPERTY ROI OBSERVATORY · "CITY LIGHT"
-   Malam di Jakarta dilihat dari atas: latar gelap, data = lampu kota.
+   TOKENS — JAKARTA PROPERTY ROI OBSERVATORY · "CITY NIGHT · CITY LIGHT"
+   Malam di Jakarta dari ketinggian: kanvas midnight tenang, struktur bento
+   hairline 1px, dua aksen fungsional (amber nilai & cyan fasilitas/pembanding).
    Self-hosted Geist & Geist Mono (variable WOFF2 subset latin, 51,3 KB).
    ========================================================================== */
 
@@ -21,29 +22,35 @@
 }
 
 :root {
-  /* Warna dasar */
-  --bg-0: #070B14;
-  --bg-1: #0D1424;
-  --bg-2: #141D33;
-  --line: #24304D;
-  --line-strong: #2F4066;
-  --surface-hi: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Kanvas & permukaan malam (Bento hairline 1px) */
+  --bg-0: #060A12;
+  --bg-1: #0B1220;
+  --bg-2: #111A2E;
+  --bg-3: #17233D;
+  --line: rgba(148, 172, 212, 0.14);
+  --line-strong: rgba(148, 172, 212, 0.25);
+  --surface-hi: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
   /* Teks (kontras >= 4,5:1 terhadap --bg-0 / --bg-1 / --bg-2) */
-  --text-1: #EAEEF6;
-  --text-2: #A3AEC6;
-  --text-3: #7E8CA8;
+  --text-1: #EFF3FA;
+  --text-2: #A6B4CC;
+  --text-3: #7D8DA8;
 
   /* Dua aksen fungsional + error */
+  --orange: #F59E0B;
   --lamp: #FFB547;
-  --lamp-hot: #FFE2A8;
-  --lamp-soft: rgba(255, 181, 71, 0.15);
+  --lamp-hot: #FFE1A6;
+  --lamp-soft: rgba(255, 181, 71, 0.14);
+  --lamp-border: rgba(255, 181, 71, 0.34);
+
   --cyan: #5CC8D7;
   --cyan-soft: rgba(92, 200, 215, 0.14);
+  --cyan-border: rgba(92, 200, 215, 0.34);
+
   --error: #F2777A;
   --error-soft: rgba(242, 119, 122, 0.14);
 
-  /* Choropleth "lampu menyala" (rendah -> tinggi, 7 langkah) */
+  /* Choropleth nilai/ekonomi "lampu menyala" (amber, 7 langkah) */
   --ramp-1: #1A2238;
   --ramp-2: #2A3050;
   --ramp-3: #4B3F52;
@@ -52,13 +59,23 @@
   --ramp-6: #FFB547;
   --ramp-7: #FFE2A8;
 
+  /* Choropleth fasilitas/akses/lingkungan (cyan malam, 7 langkah) */
+  --fac-1: #101A2C;
+  --fac-2: #162B42;
+  --fac-3: #1D415B;
+  --fac-4: #255E78;
+  --fac-5: #33839C;
+  --fac-6: #4AAEC2;
+  --fac-7: #87E0EC;
+
   /* Skala nilai negatif (cyan) */
   --neg-1: #122334;
   --neg-2: #1E445A;
   --neg-3: #368096;
   --neg-4: #5CC8D7;
 
-  /* Tipografi */
+  /* Tipografi (sama seperti versi live: Geist + Geist Mono) */
+  --font-display: 'Geist', 'Inter Tight', system-ui, -apple-system, sans-serif;
   --font-sans: 'Geist', 'Inter Tight', system-ui, -apple-system, sans-serif;
   --font-mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
 
@@ -71,13 +88,15 @@
   --fs-28: 28px;
   --fs-40: 40px;
 
-  /* Bentuk */
-  --radius-panel: 10px;
-  --radius-ctrl: 6px;
-  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.42);
+  /* Bentuk presisi Bento & bayangan tenang */
+  --radius-panel: 12px;
+  --radius-ctrl: 8px;
+  --shadow-float: 0 18px 44px rgba(2, 5, 12, 0.65);
+  --shadow-card: 0 6px 20px rgba(2, 5, 12, 0.32);
 
   /* Gerak */
-  --ease-city: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-city: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-editorial: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-hover: 160ms;
   --dur-panel: 280ms;
 }

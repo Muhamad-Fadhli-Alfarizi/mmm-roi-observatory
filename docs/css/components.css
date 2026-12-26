@@ -8,7 +8,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--lamp);
-  box-shadow: 0 0 0 3px rgba(255, 181, 71, 0.14);
+  box-shadow: 0 0 0 3px rgba(255, 181, 71, 0.16), 0 0 10px rgba(255, 181, 71, 0.45);
   flex-shrink: 0;
 }
 
@@ -224,7 +224,7 @@
   display: inline-block;
   width: 12px;
   height: 0;
-  border-top: 1.5px solid rgba(196, 206, 226, 0.42);
+  border-top: 1.5px solid rgba(196, 206, 226, 0.48);
 }
 
 .legend-ramp {
@@ -259,10 +259,10 @@
   left: 0;
   z-index: 30;
   pointer-events: none;
-  padding: 6px 9px;
+  padding: 7px 11px;
   border-radius: var(--radius-ctrl);
   border: 1px solid var(--line-strong);
-  background: rgba(13, 20, 36, 0.96);
+  background: rgba(11, 18, 32, 0.96);
   box-shadow: var(--surface-hi), var(--shadow-float);
   font-size: var(--fs-12);
   white-space: nowrap;
@@ -287,11 +287,10 @@
 .seg {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
+  padding: 3px;
   border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line-strong);
-  background: rgba(13, 20, 36, 0.94);
-  box-shadow: var(--surface-hi);
+  border: 1px solid var(--line);
+  background: var(--bg-0);
   gap: 2px;
 }
 
@@ -326,11 +325,11 @@
   gap: 5px;
   height: 30px;
   min-width: 30px;
-  padding: 0 9px;
+  padding: 0 10px;
   border-radius: var(--radius-ctrl);
   border: 1px solid var(--line-strong);
-  background: rgba(13, 20, 36, 0.94);
-  box-shadow: var(--surface-hi);
+  background: rgba(11, 18, 32, 0.94);
+  box-shadow: var(--surface-hi), var(--shadow-card);
   color: var(--text-2);
   font-size: var(--fs-12);
   font-weight: 500;
@@ -356,8 +355,8 @@
   display: inline-flex;
   border-radius: var(--radius-ctrl);
   border: 1px solid var(--line-strong);
-  background: rgba(13, 20, 36, 0.94);
-  box-shadow: var(--surface-hi);
+  background: rgba(11, 18, 32, 0.94);
+  box-shadow: var(--surface-hi), var(--shadow-card);
   overflow: hidden;
 }
 
@@ -440,13 +439,14 @@
 .btn-lamp {
   background: var(--lamp);
   border-color: var(--lamp);
-  color: var(--bg-0);
+  color: #060A12;
   font-weight: 600;
 }
 
 .btn-lamp:hover:not(:disabled) {
   background: var(--lamp-hot);
   border-color: var(--lamp-hot);
+  color: #060A12;
 }
 
 .btn-ghost {
@@ -512,7 +512,7 @@
 }
 
 .metric-cell:hover {
-  background: rgba(20, 29, 51, 0.55);
+  background: var(--bg-3);
 }
 
 .metric-label {
@@ -910,7 +910,7 @@
   width: 14px;
   height: 0;
   border-radius: 0;
-  border-top: 1.5px dashed rgba(196, 206, 226, 0.72);
+  border-top: 1.5px dashed rgba(226, 236, 248, 0.72);
 }
 
 .map-tooltip-val.is-muted,
@@ -991,10 +991,10 @@
   position: absolute;
   z-index: 15;
   width: 142px;
-  padding: 6px 8px;
+  padding: 6px 9px;
   border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: rgba(7, 11, 20, 0.96);
+  border: 1px solid var(--line-strong);
+  background: rgba(11, 18, 32, 0.96);
   box-shadow: var(--shadow-float);
   pointer-events: none;
   font-size: 10.5px;
@@ -1083,7 +1083,7 @@
 .mc-legend i.mc-dash-zero {
   width: 10px;
   height: 0;
-  border-top: 1.5px dashed rgba(234, 238, 246, 0.7);
+  border-top: 1.5px dashed rgba(239, 243, 250, 0.65);
 }
 
 .mc-legend i.mc-dash-dep {
@@ -1220,7 +1220,7 @@
 .scale-line {
   display: inline-block;
   height: 5px;
-  border: 1px solid rgba(234, 238, 246, 0.55);
+  border: 1px solid rgba(239, 243, 250, 0.58);
   border-top: 0;
 }
 
@@ -1228,7 +1228,7 @@
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-2);
-  text-shadow: 0 1px 2px rgba(7, 11, 20, 0.9);
+  text-shadow: 0 1px 2px rgba(6, 10, 18, 0.92);
 }
 
 /* Opsi A: Bar chip 5 kota administrasi tanpa teks menempel di peta */
@@ -1327,7 +1327,7 @@
   gap: 8px;
   font-size: 11px;
   padding-top: 3px;
-  border-top: 1px solid rgba(36, 48, 77, 0.55);
+  border-top: 1px solid var(--line);
 }
 
 .eval-std-row:first-child {
@@ -1356,14 +1356,14 @@
 
 .eval-std-status.tone-lamp {
   color: var(--lamp);
-  border-color: rgba(255, 181, 71, 0.45);
+  border-color: var(--lamp-border);
   background: var(--lamp-soft);
 }
 
 .eval-std-status.tone-cyan {
   color: var(--cyan);
-  border-color: rgba(92, 200, 215, 0.45);
-  background: rgba(92, 200, 215, 0.10);
+  border-color: var(--cyan-border);
+  background: var(--cyan-soft);
 }
 
 .eval-std-status.tone-neutral {
@@ -1419,10 +1419,7 @@
 }
 
 @media (max-width: 480px) {
-
-  /* Klaster dan LISA tidak punya skala, jadi keterangannya tetap tampil di HP */
-
-   .legend-artery-line) {
+  .legend-artery-line {
     display: none;
   }
 }
@@ -1466,7 +1463,8 @@
   top: 5px;
   height: 14px;
   border-radius: 3px;
-  background: #8A5A44;
+  background: rgba(255, 181, 71, 0.28);
+  border: 1px solid var(--lamp);
 }
 
 .ns-med {

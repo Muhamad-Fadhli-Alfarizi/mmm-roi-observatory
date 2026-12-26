@@ -4,7 +4,7 @@
  */
 
 import { iconSvg } from './icons.js';
-import { LAMP_RAMP, NEG_RAMP, KLASTER_COLORS, LISA_COLORS, totalBanjir } from './jakarta-map.js';
+import { LAMP_RAMP, NEG_RAMP, KLASTER_COLORS, LISA_COLORS, rampForMetric, totalBanjir } from './jakarta-map.js';
 import { median } from './layers.js';
 import { renderMoranScatterSvg, renderBarListSvg } from './charts.js';
 
@@ -100,7 +100,7 @@ export function renderMapLegend(container, metricKey, scale, contextMode = 'off'
   }
   const ramp = (warna) => `<span class="legend-ramp">${warna.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`;
   container.innerHTML = `${scale.hasNeg ? `<span>${formatBatas(scale.minNeg, metricKey)}</span>${ramp([...NEG_RAMP].reverse())}` : ''}
-    <span>${formatBatas(scale.minPos, metricKey)}</span>${ramp(LAMP_RAMP)}<span>${formatBatas(scale.maxPos, metricKey)}</span>${garis}`;
+    <span>${formatBatas(scale.minPos, metricKey)}</span>${ramp(rampForMetric(metricKey))}<span>${formatBatas(scale.maxPos, metricKey)}</span>${garis}`;
 }
 
 export function renderCalcCosts(container, roiRes, inputs) {
@@ -270,6 +270,7 @@ export function renderDataTabContent(market, benchmarks, regionMetrics, spatialA
       ['Copernicus DEM GLO-90 lewat Open-Meteo (CC BY 4.0)', `Ketinggian · ${fmtInt(lingkungan?.metadata.jumlah.titik_ketinggian)} titik contoh`, `${lingkungan?.metadata.tanggal_pengambilan} · Mengukur permukaan, jadi atap gedung dan pohon ikut terhitung`],
       ['OpenStreetMap: ruang hijau, toko, tempat makan (ODbL 1.0)', `${fmtInt(lingkungan?.metadata.jumlah.bidang_hijau)} bidang hijau · ${fmtInt(lingkungan?.metadata.jumlah.toko_pasar)} toko dan pasar · ${fmtInt(lingkungan?.metadata.jumlah.tempat_makan)} tempat makan`, `${lingkungan?.metadata.tanggal_pengambilan} · Angka kecil bisa berarti belum dipetakan`],
       ['Foto wilayah: Wikimedia Commons', mediaMeta?.cakupan, `${mediaMeta?.tanggal_pengambilan} · Nama fotografer dan lisensi ada di tiap foto. Lokasi mengikuti koordinat dari pengunggah`],
+      ['Foto cover malam: Wikimedia Commons', '3 skyline malam Jakarta (SCBD, Kuningan, Dukuh Atas)', '2026-12-27 · CC BY-SA 2.0 (Muhammad Rasyid Prabowo) & CC0 Unsplash (Bagus Ghufron)'],
     ];
     srcTbody.innerHTML = rows.map(([nm, per, note]) => `<tr>
       <td><strong>${nm}</strong><div>${per}</div></td>

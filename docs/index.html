@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Jakarta Property ROI Observatory</title>
-  <meta name="description" content="Observatorium properti residensial DKI Jakarta (267 kelurahan) — tema City Light, peta vektor lokal, data resmi BI SHPR, dan kalkulator ROI Monte Carlo." />
-  <meta name="theme-color" content="#070B14" />
+  <meta name="description" content="Observatorium properti residensial DKI Jakarta (267 kelurahan) — nilai tanah NJOP 2026, analisis spasial Moran/LISA, data resmi BI SHPR, dan kalkulator ROI Monte Carlo." />
+  <meta name="theme-color" content="#060A12" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="id_ID" />
   <meta property="og:title" content="Jakarta Property ROI Observatory" />
@@ -16,21 +16,104 @@
   <meta name="twitter:title" content="Jakarta Property ROI Observatory" />
   <meta name="twitter:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
   <meta name="twitter:image" content="https://muhamad-fadhli-alfarizi.github.io/jakarta-property-roi/og-image.svg" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%232A3858' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/tokens.css?v=18" />
-  <link rel="stylesheet" href="css/base.css?v=18" />
-  <link rel="stylesheet" href="css/components.css?v=18" />
-  <link rel="stylesheet" href="css/layout.css?v=18" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060A12' stroke='%232A3858' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/tokens.css?v=25" />
+  <link rel="stylesheet" href="css/base.css?v=25" />
+  <link rel="stylesheet" href="css/components.css?v=25" />
+  <link rel="stylesheet" href="css/layout.css?v=25" />
+  <link rel="stylesheet" href="css/cover.css?v=25" />
 </head>
 <body>
   <a href="#side-panel" class="skip-link">Loncat ke panel data</a>
 
-  <div class="app-shell">
+  <!-- ==================== PAGE 1: COVER EDITORIAL JAKARTA ==================== -->
+  <section class="cover-view" id="view-cover" aria-label="Halaman depan Jakarta Property ROI Observatory">
+    <header class="cover-nav">
+      <a class="cover-brand" href="#cover" data-cover-nav="wilayah" aria-label="Jakarta Property ROI Observatory">
+        <span class="cover-brand-dot" aria-hidden="true"></span><span>Jakarta ROI</span>
+      </a>
+      <span class="cover-vsep" aria-hidden="true"></span>
+      <span class="cover-scope">267 Kelurahan · DKI Jakarta</span>
+      <nav class="cover-links" aria-label="Navigasi cepat">
+        <button type="button" class="cover-link" data-cover-nav="wilayah">Peta</button>
+        <button type="button" class="cover-link" data-cover-nav="kalkulator">Kalkulator</button>
+        <button type="button" class="cover-link" data-cover-nav="data">Data</button>
+      </nav>
+      <button type="button" class="cover-cta" data-cover-nav="wilayah">
+        <span>Buka Dashboard</span>
+        <i data-icon="arrowRight" data-icon-size="13"></i>
+      </button>
+    </header>
+
+    <div class="cover-hero is-intro" id="cover-hero">
+      <div class="cover-slides" id="cover-slides"></div>
+      <div class="cover-mist" id="cover-mist" aria-hidden="true"></div>
+      <div class="cover-fade" aria-hidden="true"></div>
+
+      <div class="cover-rail" id="cover-rail">
+        <div class="cover-ring" id="cover-r1" aria-hidden="true"></div>
+        <div class="cover-ring" id="cover-r2" aria-hidden="true"></div>
+        <div class="cover-conn" id="cover-conn" aria-hidden="true"></div>
+        <div class="cover-cap" id="cover-cap">
+          <div class="cover-bar" aria-hidden="true"></div>
+          <div class="cover-tx"><h3></h3><p></p></div>
+        </div>
+      </div>
+
+      <div class="cover-search" role="search" aria-label="Mulai eksplorasi properti Jakarta">
+        <div class="cover-fld">
+          <span class="cover-fld-ic" data-icon="search" data-icon-size="18"></span>
+          <div class="cover-fld-body">
+            <label for="cover-kel-search" class="cover-fld-lbl">Lokasi</label>
+            <input
+              type="search"
+              id="cover-kel-search"
+              class="cover-loc-input"
+              placeholder="Cari kelurahan atau stasiun"
+              autocomplete="off"
+              spellcheck="false"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="cover-kel-listbox"
+              aria-autocomplete="list"
+            />
+          </div>
+          <div class="cover-pop" id="cover-kel-listbox" role="listbox" hidden></div>
+        </div>
+
+        <button type="button" class="cover-fld" id="cover-layer-btn" aria-expanded="false" aria-controls="cover-layer-pop">
+          <span class="cover-fld-ic" data-icon="layers" data-icon-size="18"></span>
+          <span class="cover-fld-body">
+            <span class="cover-fld-lbl">Lapisan peta</span>
+            <span class="cover-fld-val" id="cover-layer-val">Nilai tanah (NJOP)</span>
+          </span>
+          <div class="cover-pop" id="cover-layer-pop" hidden></div>
+        </button>
+
+        <button type="button" class="cover-fld" id="cover-tab-btn" aria-expanded="false" aria-controls="cover-tab-pop">
+          <span class="cover-fld-ic" data-icon="map" data-icon-size="18"></span>
+          <span class="cover-fld-body">
+            <span class="cover-fld-lbl">Halaman</span>
+            <span class="cover-fld-val" id="cover-tab-val">Peta Interaktif</span>
+          </span>
+          <div class="cover-pop" id="cover-tab-pop" hidden></div>
+        </button>
+
+        <button type="button" class="cover-send" id="cover-go" aria-label="Masuk ke dashboard">
+          <span data-icon="arrowRight" data-icon-size="20"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 2: DASHBOARD 1-LAYAR PENUH ==================== -->
+  <div class="app-shell" id="app-shell" hidden>
     <!-- ==================== MENU (kiri di desktop, bawah di HP) ==================== -->
     <nav class="menu" aria-label="Menu utama">
-      <a href="#" class="menu-logo" id="btn-home" aria-label="Jakarta Property ROI Observatory, kembali ke peta">
+      <a href="#cover" class="menu-logo" id="btn-home" aria-label="Jakarta Property ROI Observatory, kembali ke beranda">
         <span class="wordmark-dot" aria-hidden="true"></span><span>Jakarta ROI</span>
       </a>
+      <button type="button" class="menu-btn" id="btn-to-cover" title="Kembali ke halaman depan"><span data-icon="home" data-icon-size="20"></span>Beranda</button>
       <button type="button" class="menu-btn" data-tab="wilayah" aria-current="page"><span data-icon="map" data-icon-size="20"></span>Peta</button>
       <button type="button" class="menu-btn" data-tab="kalkulator"><span data-icon="calculator" data-icon-size="20"></span>Kalkulator</button>
       <button type="button" class="menu-btn" data-tab="data"><span data-icon="table" data-icon-size="20"></span>Data</button>
@@ -358,6 +441,7 @@
           </div>
         </header>
 
+        <div class="data-scroll">
         <div class="data-grid" data-isi="analisis">
           <section class="kartu" id="data-spatial-sec"></section>
           <div class="kolom">
@@ -403,6 +487,7 @@
             <div class="tabel-gulir"><table class="compact-table tabel-sumber"><thead><tr><th>Sumber, periode, dan cakupan</th><th>Tanggal ambil dan batasannya</th></tr></thead><tbody id="data-sources-tbody"></tbody></table></div>
           </section>
         </div>
+        </div>
       </div>
     </main>
   </div>
@@ -416,6 +501,6 @@
     <div class="popover-body" id="sources-popover-body"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=18"></script>
+  <script type="module" src="js/app.js?v=25"></script>
 </body>
 </html>

@@ -10,9 +10,15 @@
  */
 
 export const LAMP_RAMP = ['#1A2238', '#2A3050', '#4B3F52', '#8A5A44', '#D98A33', '#FFB547', '#FFE2A8'];
+export const FACILITY_RAMP = ['#101A2C', '#162B42', '#1D415B', '#255E78', '#33839C', '#4AAEC2', '#87E0EC'];
 export const NEG_RAMP = ['#122334', '#1E445A', '#368096', '#5CC8D7'];
+export const COOL_METRICS = new Set(['amenities', 'transit', 'banjir', 'tinggi', 'hijau']);
 
-export const KLASTER_COLORS = ['#C98A00', '#1FA07F', '#5B93EE', '#B4553C'];
+export function rampForMetric(metricKey) {
+  return COOL_METRICS.has(metricKey) ? FACILITY_RAMP : LAMP_RAMP;
+}
+
+export const KLASTER_COLORS = ['#E69F2A', '#36B398', '#5B93EE', '#D96B52'];
 /** Metrik yang sebarannya miring: warna mengikuti log1p agar kelurahan bernilai kecil tetap terbedakan. */
 export const LOG_METRICS = new Set(['njop', 'padat', 'banjir', 'harga', 'harian', 'hijau']);
 
@@ -121,11 +127,12 @@ export function colorForValue(val, scale, metricKey) {
     const idx = Math.min(NEG_RAMP.length - 1, Math.floor(t * NEG_RAMP.length));
     return NEG_RAMP[idx];
   }
-  if (scale.maxPos <= scale.minPos) return LAMP_RAMP[4];
+  const ramp = rampForMetric(metricKey);
+  if (scale.maxPos <= scale.minPos) return ramp[4];
   const f = LOG_METRICS.has(metricKey) ? Math.log1p : (v) => v;
   const t = Math.min(1, Math.max(0, (f(n) - f(scale.minPos)) / (f(scale.maxPos) - f(scale.minPos))));
-  const idx = Math.min(LAMP_RAMP.length - 1, Math.floor(t * LAMP_RAMP.length));
-  return LAMP_RAMP[idx];
+  const idx = Math.min(ramp.length - 1, Math.floor(t * ramp.length));
+  return ramp[idx];
 }
 
 /** Jumlah kejadian banjir tercatat dari seluruh bulan yang tersedia. */
@@ -368,6 +375,11 @@ export function createCityLightMap({
   // Offscreen cache untuk lapisan statis agar pan/zoom/hover berjalan 60-120 FPS (< 1 ms/frame)
   const baseCanvas = document.createElement('canvas');
   const baseCtx = baseCanvas.getContext('2d', { alpha: false });
+  // Snapshot lapisan sebelumnya untuk crossfade halus saat ganti jenis peta
+  const prevBaseCanvas = document.createElement('canvas');
+  const prevBaseCtx = prevBaseCanvas.getContext('2d', { alpha: false });
+  let layerFade = null;
+  let fadeRaf = null;
   let baseDirty = true;
   let baseCam = { cx: 0, cy: 0, scale: 1 };
   let isInteracting = false;
@@ -527,9 +539,9 @@ export function createCityLightMap({
     const neighborSet = new Set((selectedSw?.tetangga || []).map((e) => e[0]));
     const ctxMode = effectiveContextMode();
 
-    const kelStrokeBase = isLit ? 'rgba(7, 11, 20, 0.50)' : '#283654';
+    const kelStrokeBase = isLit ? 'rgba(6, 10, 18, 0.52)' : '#283654';
     const kelWidthBase = isLit ? 0.5 : 0.6;
-    const kecStrokeBase = isLit ? 'rgba(7, 11, 20, 0.72)' : '#3B4F78';
+    const kecStrokeBase = isLit ? 'rgba(6, 10, 18, 0.76)' : '#3B4F78';
     const kecWidthBase = isLit ? 0.9 : 1.0;
 
     // 1. Poligon kelurahan (viewport culling, tanpa shadowBlur berat)
@@ -549,7 +561,7 @@ export function createCityLightMap({
           baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.86 : 0.62;
           baseCtx.fillStyle = '#111B33';
         } else {
-          baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.74 : 0.4;
+          baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.74 : 0.36;
           baseCtx.fillStyle = fill;
         }
       } else if (isFiltered) {
@@ -557,7 +569,7 @@ export function createCityLightMap({
         baseCtx.fillStyle = inFilter ? (fill || '#1C2A4A') : (fill || '#0B1222');
       } else if (focusKotaId) {
         const inCity = it.props.wilayah_id === focusKotaId;
-        baseCtx.globalAlpha = inCity ? 1 : (fill ? 0.30 : 0.48);
+        baseCtx.globalAlpha = inCity ? 1 : (fill ? 0.28 : 0.48);
         baseCtx.fillStyle = fill || '#0F172B';
       } else {
         baseCtx.globalAlpha = 1;
@@ -570,7 +582,7 @@ export function createCityLightMap({
         isFiltered && inFilter && !fill
           ? 'rgba(255, 181, 71, 0.72)'
           : hasSelection && neighborSet.has(it.kode)
-            ? 'rgba(255, 181, 71, 0.55)'
+            ? 'rgba(255, 181, 71, 0.52)'
             : hasSelection && !fill
               ? '#243354'
               : kelStrokeBase;
@@ -585,22 +597,22 @@ export function createCityLightMap({
       baseCtx.lineCap = 'round';
       baseCtx.globalAlpha = hasSelection ? 0.26 : (focusKotaId ? 0.35 : 0.92);
       if (hasArteryLines) {
-        baseCtx.strokeStyle = ctxMode === 'artery' ? 'rgba(196, 206, 226, 0.20)' : 'rgba(148, 163, 194, 0.16)';
+        baseCtx.strokeStyle = ctxMode === 'artery' ? 'rgba(196, 206, 226, 0.22)' : 'rgba(148, 163, 194, 0.16)';
         baseCtx.lineWidth = (ctxMode === 'artery' ? 0.95 : 0.85) * invS;
         baseCtx.stroke(arteryMergedPath);
       }
       if (ctxMode === 'full') {
         if (hasTransitLines) {
           baseCtx.setLineDash([4 * invS, 3 * invS]);
-          baseCtx.strokeStyle = 'rgba(196, 206, 226, 0.38)';
+          baseCtx.strokeStyle = 'rgba(226, 236, 248, 0.42)';
           baseCtx.lineWidth = 1.25 * invS;
           baseCtx.stroke(transitMergedPath);
           baseCtx.setLineDash([]);
         }
         if (stationWorldPts.length) {
-          const sr = (currentMetric === 'transit' ? 2.5 : 1.8) * invS;
-          baseCtx.fillStyle = currentMetric === 'transit' ? '#EAEEF6' : 'rgba(196, 206, 226, 0.72)';
-          baseCtx.strokeStyle = '#070B14';
+          const sr = (currentMetric === 'transit' ? 2.6 : 1.9) * invS;
+          baseCtx.fillStyle = currentMetric === 'transit' ? '#EFF3FA' : 'rgba(226, 236, 248, 0.78)';
+          baseCtx.strokeStyle = '#060A12';
           baseCtx.lineWidth = 0.85 * invS;
           for (let i = 0; i < stationWorldPts.length; i += 1) {
             const sp = stationWorldPts[i];
@@ -626,12 +638,12 @@ export function createCityLightMap({
 
       if (isLit) {
         baseCtx.globalAlpha = hasSelection ? 0.55 : 0.96;
-        baseCtx.strokeStyle = '#070B14';
+        baseCtx.strokeStyle = '#060A12';
         baseCtx.lineWidth = 2.4 * invS;
         baseCtx.stroke(interKotaBorderPath);
 
         baseCtx.globalAlpha = hasSelection ? 0.35 : 0.90;
-        baseCtx.strokeStyle = 'rgba(234, 238, 246, 0.24)';
+        baseCtx.strokeStyle = 'rgba(239, 243, 250, 0.24)';
         baseCtx.lineWidth = 0.75 * invS;
         baseCtx.stroke(interKotaBorderPath);
 
@@ -654,8 +666,8 @@ export function createCityLightMap({
         const meta = kotaMetaMap.get(focusKotaId);
         baseCtx.globalAlpha = 1;
         const isActiveCity = focusKotaId === activeKota;
-        baseCtx.strokeStyle = isActiveCity ? '#FFB547' : '#EAEEF6';
-        baseCtx.lineWidth = (isActiveCity ? 1.8 : 1.25) * invS;
+        baseCtx.strokeStyle = isActiveCity ? '#FFB547' : '#EFF3FA';
+        baseCtx.lineWidth = (isActiveCity ? 1.85 : 1.25) * invS;
         baseCtx.stroke(meta.outlinePath);
       }
     } else if (kepKotaPath.length) {
@@ -665,23 +677,24 @@ export function createCityLightMap({
       for (let i = 0; i < kepKotaPath.length; i += 1) baseCtx.stroke(kepKotaPath[i]);
     }
 
-    // 4. Kelurahan terpilih: halo ganda tipis (tanpa shadowBlur berat)
+    // 4. Kelurahan terpilih: halo selaras tema (cyan utk fasilitas, amber utk nilai)
     if (hasSelection) {
       const sel = kelByKode.get(selectedKode);
       const m = metricByKode.get(selectedKode);
       const val = getMetricValue(m, lisaByKode[selectedKode], currentMetric, transitKelMap[selectedKode], amenityKelMap[selectedKode]);
       const fill = colorForValue(val, currentScale, currentMetric);
+      const isCool = COOL_METRICS.has(currentMetric);
 
       baseCtx.globalAlpha = 1;
       baseCtx.fillStyle = fill || '#1A2640';
       baseCtx.fill(sel.path);
 
-      baseCtx.strokeStyle = 'rgba(255, 181, 71, 0.28)';
-      baseCtx.lineWidth = 4.6 * invS;
+      baseCtx.strokeStyle = isCool ? 'rgba(92, 200, 215, 0.34)' : 'rgba(255, 181, 71, 0.32)';
+      baseCtx.lineWidth = 4.8 * invS;
       baseCtx.stroke(sel.path);
 
-      baseCtx.strokeStyle = '#FFF6E0';
-      baseCtx.lineWidth = 1.9 * invS;
+      baseCtx.strokeStyle = isCool ? '#D8F6FA' : '#FFF6E0';
+      baseCtx.lineWidth = 1.85 * invS;
       baseCtx.stroke(sel.path);
     }
 
@@ -699,11 +712,32 @@ export function createCityLightMap({
     ctx.fillStyle = '#050912';
     ctx.fillRect(0, 0, width, height);
 
-    // 1x blit GPU-friendly dari offscreen baseCanvas sesuai selisih kamera
+    // 1x blit GPU-friendly dari offscreen baseCanvas (+ crossfade halus saat ganti metrik)
     const ratio = cam.scale / baseCam.scale;
     const dx = width / 2 + (baseCam.cx - cam.cx) * cam.scale - (width / 2) * ratio;
     const dy = height / 2 + (baseCam.cy - cam.cy) * cam.scale - (height / 2) * ratio;
-    ctx.drawImage(baseCanvas, 0, 0, baseCanvas.width, baseCanvas.height, dx, dy, width * ratio, height * ratio);
+    const isMovingOrFading = Boolean(isInteracting || layerFade);
+    ctx.imageSmoothingEnabled = isMovingOrFading;
+    if (isMovingOrFading) ctx.imageSmoothingQuality = 'low';
+    if (layerFade && prevBaseCanvas.width === baseCanvas.width && prevBaseCanvas.height === baseCanvas.height) {
+      const u = Math.min(1, (performance.now() - layerFade.t0) / layerFade.dur);
+      const e = easeCity(u);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(prevBaseCanvas, 0, 0, prevBaseCanvas.width, prevBaseCanvas.height, dx, dy, width * ratio, height * ratio);
+      ctx.globalAlpha = e;
+      ctx.drawImage(baseCanvas, 0, 0, baseCanvas.width, baseCanvas.height, dx, dy, width * ratio, height * ratio);
+      ctx.globalAlpha = 1;
+      if (u >= 1) {
+        layerFade = null;
+      } else if (!animRaf && !fadeRaf) {
+        fadeRaf = requestAnimationFrame(() => {
+          fadeRaf = null;
+          draw();
+        });
+      }
+    } else {
+      ctx.drawImage(baseCanvas, 0, 0, baseCanvas.width, baseCanvas.height, dx, dy, width * ratio, height * ratio);
+    }
 
     const hasSelection = Boolean(selectedKode && kelByKode.has(selectedKode) && (kelByKode.get(selectedKode).isKep === (currentScope === 'kep_seribu')));
     const lisaByKode = currentAnalysis?.lisaByKode || {};
@@ -724,9 +758,9 @@ export function createCityLightMap({
         const h = kelByKode.get(hoveredKode);
         if (h && h.isKep === (currentScope === 'kep_seribu')) {
           ctx.globalAlpha = 1;
-          ctx.fillStyle = 'rgba(234, 238, 246, 0.08)';
+          ctx.fillStyle = 'rgba(239, 243, 250, 0.09)';
           ctx.fill(h.path);
-          ctx.strokeStyle = '#EAEEF6';
+          ctx.strokeStyle = '#EFF3FA';
           ctx.lineWidth = 1.45 * invS;
           ctx.stroke(h.path);
         }
@@ -737,18 +771,18 @@ export function createCityLightMap({
         ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(stationFocus.wx, stationFocus.wy, rWorld, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 181, 71, 0.08)';
+        ctx.fillStyle = 'rgba(92, 200, 215, 0.10)';
         ctx.fill();
         ctx.setLineDash([5 * invS, 4 * invS]);
-        ctx.strokeStyle = 'rgba(255, 181, 71, 0.85)';
+        ctx.strokeStyle = 'rgba(92, 200, 215, 0.85)';
         ctx.lineWidth = 1.35 * invS;
         ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.beginPath();
         ctx.arc(stationFocus.wx, stationFocus.wy, 4.6 * invS, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFE2A8';
-        ctx.strokeStyle = '#070B14';
+        ctx.fillStyle = '#87E0EC';
+        ctx.strokeStyle = '#060A12';
         ctx.lineWidth = 1.6 * invS;
         ctx.fill();
         ctx.stroke();
@@ -769,7 +803,9 @@ export function createCityLightMap({
         const [px, py] = worldToScreen(clickPulse.wx, clickPulse.wy);
         ctx.beginPath();
         ctx.arc(px, py, 6 + 32 * e, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 181, 71, ${(0.82 * (1 - u)).toFixed(3)})`;
+        ctx.strokeStyle = COOL_METRICS.has(currentMetric)
+          ? `rgba(92, 200, 215, ${(0.82 * (1 - u)).toFixed(3)})`
+          : `rgba(255, 181, 71, ${(0.82 * (1 - u)).toFixed(3)})`;
         ctx.lineWidth = 1.8;
         ctx.stroke();
         if (!animRaf && !pulseRaf) {
@@ -788,24 +824,24 @@ export function createCityLightMap({
       ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(7, 11, 20, 0.95)';
-      ctx.fillStyle = '#FFE2A8';
+      ctx.strokeStyle = 'rgba(6, 10, 18, 0.95)';
+      ctx.fillStyle = '#87E0EC';
       ctx.strokeText(lbl, sx, sy - 14);
       ctx.fillText(lbl, sx, sy - 14);
     }
 
     // Nama kota membantu orientasi selama peta belum diperbesar
     if (currentScope === 'mainland' && !hasSelection && !stationFocus && cam.scale < minScale * 1.7) {
-      ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
+      ctx.font = '600 12px "Geist", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.4;
+      ctx.lineWidth = 3.6;
       ctx.lineJoin = 'round';
       for (const [wid, meta] of kotaMetaMap) {
         const [sx, sy] = worldToScreen((meta.bbox[0] + meta.bbox[2]) / 2, (meta.bbox[1] + meta.bbox[3]) / 2);
         const nama = width < 520 ? meta.items[0].props.nama_kota.replace('Jakarta ', '') : meta.items[0].props.nama_kota;
         ctx.globalAlpha = activeKota && activeKota !== wid ? 0.35 : 0.95;
-        ctx.strokeStyle = 'rgba(7, 11, 20, 0.85)';
-        ctx.fillStyle = '#EAEEF6';
+        ctx.strokeStyle = 'rgba(6, 10, 18, 0.92)';
+        ctx.fillStyle = '#EFF3FA';
         ctx.strokeText(nama, sx, sy);
         ctx.fillText(nama, sx, sy);
       }
@@ -814,17 +850,17 @@ export function createCityLightMap({
     if (currentScope === 'mainland' && hasSelection) {
       const sel = kelByKode.get(selectedKode);
       const [sx, sy] = worldToScreen(sel.cx, sel.cy);
-      ctx.globalAlpha = 0.96;
-      ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
+      ctx.globalAlpha = 0.98;
+      ctx.font = '600 12px "Geist", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.6;
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
-      ctx.fillStyle = '#FFE2A8';
+      ctx.strokeStyle = 'rgba(6, 10, 18, 0.94)';
+      ctx.fillStyle = COOL_METRICS.has(currentMetric) ? '#D8F6FA' : '#FFE1A6';
       ctx.strokeText(sel.props.nama_kel, sx, sy);
       ctx.fillText(sel.props.nama_kel, sx, sy);
     } else if (currentScope === 'kep_seribu') {
-      ctx.font = '500 11px "Geist", system-ui, sans-serif';
+      ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
       ctx.textAlign = 'left';
       for (let i = 0; i < kepItems.length; i += 1) {
         const it = kepItems[i];
@@ -838,21 +874,21 @@ export function createCityLightMap({
         ctx.globalAlpha = hasSelection && !isSel ? 0.55 : 1;
         ctx.beginPath();
         ctx.arc(sx, sy, isSel ? 12 : 10, 0, Math.PI * 2);
-        ctx.fillStyle = isSel ? 'rgba(255, 181, 71, 0.18)' : isHov ? 'rgba(234, 238, 246, 0.12)' : 'rgba(15, 23, 43, 0.45)';
+        ctx.fillStyle = isSel ? 'rgba(255, 181, 71, 0.18)' : isHov ? 'rgba(239, 243, 250, 0.12)' : 'rgba(11, 18, 32, 0.65)';
         ctx.fill();
-        ctx.lineWidth = isSel ? 1.5 : 1;
-        ctx.strokeStyle = isSel ? '#FFB547' : isHov ? '#EAEEF6' : '#5871A3';
+        ctx.lineWidth = isSel ? 1.6 : 1;
+        ctx.strokeStyle = isSel ? '#FFB547' : isHov ? '#EFF3FA' : '#5871A3';
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(sx, sy, isSel ? 5 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = isSel ? '#FFE2A8' : (fill || '#7E8CA8');
+        ctx.fillStyle = isSel ? '#FFE1A6' : (fill || '#7D8DA8');
         ctx.fill();
 
         const shortName = it.props.nama_kel.replace('Pulau ', 'P. ');
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#070B14';
-        ctx.fillStyle = isSel ? '#FFE2A8' : '#EAEEF6';
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = '#060A12';
+        ctx.fillStyle = isSel ? '#FFE1A6' : '#EFF3FA';
         ctx.strokeText(shortName, sx + 14, sy);
         ctx.fillText(shortName, sx + 14, sy);
       }
@@ -888,6 +924,10 @@ export function createCityLightMap({
     if (pulseRaf) {
       cancelAnimationFrame(pulseRaf);
       pulseRaf = null;
+    }
+    if (fadeRaf) {
+      cancelAnimationFrame(fadeRaf);
+      fadeRaf = null;
     }
   }
 
@@ -1001,6 +1041,7 @@ export function createCityLightMap({
 
   canvas.addEventListener('pointerdown', (e) => {
     cancelAnim();
+    pendingHoverEvt = null;
     cachedRect = canvas.getBoundingClientRect();
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1109,6 +1150,7 @@ export function createCityLightMap({
     (e) => {
       e.preventDefault();
       cancelAnim();
+      pendingHoverEvt = null;
       const rect = cachedRect || (cachedRect = canvas.getBoundingClientRect());
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -1262,6 +1304,7 @@ export function createCityLightMap({
   }
 
   function zoomBy(factor) {
+    pendingHoverEvt = null;
     animateCamera({ cx: cam.cx, cy: cam.cy, scale: cam.scale * factor }, 220);
   }
 
@@ -1296,11 +1339,32 @@ export function createCityLightMap({
 
   return {
     setMetric(m) {
+      const changed = m !== currentMetric;
+      const canFade = changed && !reduceMotion && baseCanvas.width > 0 && baseCanvas.height > 0 && !baseDirty;
+      if (canFade) {
+        if (prevBaseCanvas.width !== baseCanvas.width || prevBaseCanvas.height !== baseCanvas.height) {
+          prevBaseCanvas.width = baseCanvas.width;
+          prevBaseCanvas.height = baseCanvas.height;
+        }
+        prevBaseCtx.setTransform(1, 0, 0, 1, 0, 0);
+        prevBaseCtx.drawImage(baseCanvas, 0, 0);
+      }
       currentMetric = m;
       contextOverride = null;
       currentScale = computeColorScale();
-      markBaseDirty();
-      scheduleDraw();
+      if (canFade) {
+        renderBaseLayer();
+        layerFade = { t0: performance.now(), dur: 320 };
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        fadeRaf = requestAnimationFrame(() => {
+          fadeRaf = null;
+          draw();
+        });
+      } else {
+        layerFade = null;
+        markBaseDirty();
+        scheduleDraw();
+      }
       return currentScale;
     },
     setData(nextMetrics, nextAnalysis) {

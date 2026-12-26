@@ -1,0 +1,39 @@
+{
+  "metadata": {
+    "sumber": "Wikimedia Commons (foto malam asli Jakarta resolusi tinggi, berlisensi bebas)",
+    "tanggal_pengambilan": "2026-12-27",
+    "perubahan": "Dioptimalkan ke resolusi 2K/QHD 2560x1440 (WebP q=88) dan thumbnail 420x420; foto Sudirman & Dukuh Atas diberi pewarnaan malam amber-navy halus"
+  },
+  "items": [
+    {
+      "id": "sudirman",
+      "path": "assets/cover/jakarta-sudirman.webp",
+      "thumb": "assets/cover/thumb-sudirman.webp",
+      "judul": "SCBD & Sudirman",
+      "lokasi": "Jakarta Selatan",
+      "pembuat": "Muhammad Rasyid Prabowo",
+      "lisensi": "CC BY-SA 2.0",
+      "sumber_url": "https://commons.wikimedia.org/wiki/File:SCBD,_Jakarta_(cropped).jpg"
+    },
+    {
+      "id": "night-2",
+      "path": "assets/cover/jakarta-night-2.webp",
+      "thumb": "assets/cover/thumb-night-2.webp",
+      "judul": "Kuningan & Rasuna Said",
+      "lokasi": "Jakarta Selatan",
+      "pembuat": "Muhammad Rasyid Prabowo",
+      "lisensi": "CC BY-SA 2.0",
+      "sumber_url": "https://commons.wikimedia.org/wiki/File:Skyline_of_Kuningan_Area,_Jakarta.jpg"
+    },
+    {
+      "id": "night-3",
+      "path": "assets/cover/jakarta-night-3.webp",
+      "thumb": "assets/cover/thumb-night-3.webp",
+      "judul": "Sudirman & Dukuh Atas",
+      "lokasi": "Jakarta Pusat",
+      "pembuat": "Bagus Ghufron bagusghufron",
+      "lisensi": "CC0",
+      "sumber_url": "https://commons.wikimedia.org/wiki/File:City_activity_Jakarta_(Unsplash).jpg"
+    }
+  ]
+}

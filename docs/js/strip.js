@@ -3,7 +3,7 @@
  * Semuanya mengikuti lapisan peta yang aktif dan bisa diklik.
  */
 
-import { colorForValue, KLASTER_COLORS, LOG_METRICS } from './jakarta-map.js';
+import { colorForValue, COOL_METRICS, KLASTER_COLORS, LOG_METRICS } from './jakarta-map.js';
 import { LAPISAN, LAPISAN_KATEGORI, KOTA, LISA_NAMA, LISA_WARNA, median, spearman } from './layers.js';
 
 const JUMLAH_BIN = 14;
@@ -99,7 +99,7 @@ export function renderStrip(host, c) {
         const n = x.isi.filter((d) => String(d.v) === key).length;
         return n ? `<i style="width:${(n / x.isi.length) * 100}%;background:${warna}" title="${nmK}: ${n} kelurahan"></i>` : '';
       }).join('')
-      : `<i style="width:${(Math.abs(medKota[i]) / maksKota) * 100}%"${medKota[i] < 0 ? ' class="is-neg"' : ''}></i>`;
+      : `<i style="width:${(Math.abs(medKota[i]) / maksKota) * 100}%"${medKota[i] < 0 || COOL_METRICS.has(metric) ? ' class="is-neg"' : ''}></i>`;
     const val = kategori ? `${x.isi.length} kel.` : rata ? medKota[i].toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : c.fmtBatas(medKota[i]);
     return `<button type="button" class="baris${dipilih?.k.wilayah_id === x.wid ? ' is-pilih' : ''}" data-kota="${x.wid}" aria-pressed="${c.activeKota === x.wid}">
       <span class="baris-nama">${x.nm}</span><span class="baris-jalur">${jalur}</span><span class="baris-nilai">${val}</span></button>`;
