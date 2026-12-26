@@ -94,24 +94,6 @@ summary:focus-visible,
 }
 
 /* ---------- Kerangka Desktop (>= 1024px) ---------- */
-.app-shell {
-  display: grid;
-  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
-  height: 100dvh;
-  width: 100%;
-  overflow: hidden;
-  background: var(--bg-0);
-}
-
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--panel-w);
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  position: relative;
-}
-
 .map-stage {
   position: relative;
   min-width: 0;
@@ -125,7 +107,6 @@ summary:focus-visible,
 .side-panel {
   display: flex;
   flex-direction: column;
-  width: var(--panel-w);
   min-height: 0;
   height: 100%;
   background: var(--bg-1);
@@ -150,54 +131,6 @@ summary:focus-visible,
 .panel-scroll::-webkit-scrollbar-thumb {
   background: var(--line);
   border-radius: 3px;
-}
-
-/* ---------- Mobile (< 1024px): Peta 45dvh + Bottom Sheet ---------- */
-@media (max-width: 1023px) {
-  .workspace {
-    display: block;
-    position: relative;
-    height: calc(100dvh - var(--topbar-h));
-    overflow: hidden;
-  }
-
-  .map-stage {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: calc(52dvh - var(--topbar-h));
-    width: 100%;
-  }
-
-  .side-panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    height: 48dvh;
-    max-height: 90dvh;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-    z-index: 40;
-    transition: height var(--dur-panel) var(--ease-city);
-  }
-
-  .side-panel.is-dragging {
-    transition: none;
-  }
-
-  .side-panel[data-snap="ringkas"] {
-    height: 26dvh;
-  }
-
-  .side-panel[data-snap="setengah"] {
-    height: 48dvh;
-  }
-
-  .side-panel[data-snap="penuh"] {
-    height: 88dvh;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

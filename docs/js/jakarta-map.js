@@ -14,14 +14,14 @@ export const NEG_RAMP = ['#122334', '#1E445A', '#368096', '#5CC8D7'];
 
 export const KLASTER_COLORS = ['#C98A00', '#1FA07F', '#5B93EE', '#B4553C'];
 /** Metrik yang sebarannya miring: warna mengikuti log1p agar kelurahan bernilai kecil tetap terbedakan. */
-const LOG_METRICS = new Set(['njop', 'padat', 'banjir', 'harga']);
+export const LOG_METRICS = new Set(['njop', 'padat', 'banjir', 'harga', 'harian', 'hijau']);
 
-const LISA_COLORS = {
+export const LISA_COLORS = {
   HH: '#FFB547',
   HL: '#D98A33',
   LL: '#5CC8D7',
   LH: '#A3AEC6',
-  NS: '#1A2238',
+  NS: '#2A3553',
 };
 
 const REF_LAT = -6.2;
@@ -111,7 +111,7 @@ function unionBbox(items) {
   return [minX, minY, maxX, maxY];
 }
 
-function colorForValue(val, scale, metricKey) {
+export function colorForValue(val, scale, metricKey) {
   if (metricKey === 'lisa') return LISA_COLORS[val] || null;
   if (val === null || val === undefined || Number.isNaN(Number(val))) return null;
   if (metricKey === 'klaster') return KLASTER_COLORS[val] || null;
@@ -141,6 +141,9 @@ export function getMetricValue(item, lisaItem, metricKey, transitItem = null, am
   if (metricKey === 'banjir') return item.resmi ? totalBanjir(item.resmi) : null;
   if (metricKey === 'padat') return item.resmi?.pd ?? null;
   if (metricKey === 'klaster') return item.resmi?.k ?? null;
+  if (metricKey === 'tinggi') return item.ling?.el ?? null;
+  if (metricKey === 'hijau') return item.ling?.hj ?? null;
+  if (metricKey === 'harian') return item.ling && item.ling.bl !== null ? item.ling.bl + item.ling.mk : null;
   if (metricKey === 'harga') return item.median_harga_m2_idr ?? null;
   if (metricKey === 'yield') return item.gross_yield_pct ?? null;
   if (metricKey === 'growth') return item.pertumbuhan_yoy_pct ?? null;
@@ -418,7 +421,7 @@ export function createCityLightMap({
     const bh = Math.max(1e-5, bbox[3] - bbox[1]);
     const isNarrow = width < 520;
     const availW = Math.max(120, width - (isNarrow ? 16 : 24));
-    const availH = Math.max(120, height - (isNarrow ? 86 : 74));
+    const availH = Math.max(120, height - (isNarrow ? 104 : 112));
     const s = Math.min(availW / bw, availH / bh) * padFactor;
     return {
       cx: (bbox[0] + bbox[2]) / 2,
@@ -434,7 +437,7 @@ export function createCityLightMap({
     const isNarrow = width < 520;
     const scopeFit = Math.min(
       (width - (isNarrow ? 16 : 24)) / bw,
-      (height - (isNarrow ? 86 : 74)) / bh
+      (height - (isNarrow ? 104 : 112)) / bh
     );
     minScale = scopeFit * 0.9;
     maxScale = scopeFit * 16;
@@ -546,7 +549,7 @@ export function createCityLightMap({
           baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.86 : 0.62;
           baseCtx.fillStyle = '#111B33';
         } else {
-          baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.60 : 0.28;
+          baseCtx.globalAlpha = neighborSet.has(it.kode) ? 0.74 : 0.4;
           baseCtx.fillStyle = fill;
         }
       } else if (isFiltered) {
@@ -662,7 +665,7 @@ export function createCityLightMap({
       for (let i = 0; i < kepKotaPath.length; i += 1) baseCtx.stroke(kepKotaPath[i]);
     }
 
-    // 4. Kelurahan terpilih: halo ganda tipis (tanpa shadowBlur berat) + garis tetangga
+    // 4. Kelurahan terpilih: halo ganda tipis (tanpa shadowBlur berat)
     if (hasSelection) {
       const sel = kelByKode.get(selectedKode);
       const m = metricByKode.get(selectedKode);
@@ -677,24 +680,9 @@ export function createCityLightMap({
       baseCtx.lineWidth = 4.6 * invS;
       baseCtx.stroke(sel.path);
 
-      baseCtx.strokeStyle = '#FFB547';
-      baseCtx.lineWidth = 1.65 * invS;
+      baseCtx.strokeStyle = '#FFF6E0';
+      baseCtx.lineWidth = 1.9 * invS;
       baseCtx.stroke(sel.path);
-
-      if (selectedSw && !sel.isKep) {
-        baseCtx.setLineDash([3 * invS, 3 * invS]);
-        baseCtx.strokeStyle = 'rgba(255, 181, 71, 0.52)';
-        baseCtx.lineWidth = 0.95 * invS;
-        for (const [nbrKode] of selectedSw.tetangga.slice(0, 8)) {
-          const nbr = kelByKode.get(nbrKode);
-          if (!nbr || nbr.isKep) continue;
-          baseCtx.beginPath();
-          baseCtx.moveTo(sel.cx, sel.cy);
-          baseCtx.lineTo(nbr.cx, nbr.cy);
-          baseCtx.stroke();
-        }
-        baseCtx.setLineDash([]);
-      }
     }
 
     baseCtx.restore();
@@ -806,6 +794,23 @@ export function createCityLightMap({
       ctx.fillText(lbl, sx, sy - 14);
     }
 
+    // Nama kota membantu orientasi selama peta belum diperbesar
+    if (currentScope === 'mainland' && !hasSelection && !stationFocus && cam.scale < minScale * 1.7) {
+      ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.4;
+      ctx.lineJoin = 'round';
+      for (const [wid, meta] of kotaMetaMap) {
+        const [sx, sy] = worldToScreen((meta.bbox[0] + meta.bbox[2]) / 2, (meta.bbox[1] + meta.bbox[3]) / 2);
+        const nama = width < 520 ? meta.items[0].props.nama_kota.replace('Jakarta ', '') : meta.items[0].props.nama_kota;
+        ctx.globalAlpha = activeKota && activeKota !== wid ? 0.35 : 0.95;
+        ctx.strokeStyle = 'rgba(7, 11, 20, 0.85)';
+        ctx.fillStyle = '#EAEEF6';
+        ctx.strokeText(nama, sx, sy);
+        ctx.fillText(nama, sx, sy);
+      }
+    }
+
     if (currentScope === 'mainland' && hasSelection) {
       const sel = kelByKode.get(selectedKode);
       const [sx, sy] = worldToScreen(sel.cx, sel.cy);
@@ -813,6 +818,7 @@ export function createCityLightMap({
       ctx.font = '600 11.5px "Geist", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
       ctx.strokeStyle = 'rgba(7, 11, 20, 0.92)';
       ctx.fillStyle = '#FFE2A8';
       ctx.strokeText(sel.props.nama_kel, sx, sy);
@@ -1272,6 +1278,9 @@ export function createCityLightMap({
   draw();
 
   const onResize = () => {
+    // Saat halaman lain dibuka, kanvas berukuran 0; kamera dibiarkan apa adanya.
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || (Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1)) return;
     const prevSelected = selectedKode;
     resize();
     if (prevSelected && kelByKode.has(prevSelected)) {
@@ -1282,7 +1291,8 @@ export function createCityLightMap({
     markBaseDirty();
     draw();
   };
-  window.addEventListener('resize', onResize, { passive: true });
+  const pengamat = new ResizeObserver(onResize);
+  pengamat.observe(canvas);
 
   return {
     setMetric(m) {
@@ -1321,7 +1331,7 @@ export function createCityLightMap({
       cancelAnim();
       if (settleTimer) clearTimeout(settleTimer);
       if (hoverRaf) cancelAnimationFrame(hoverRaf);
-      window.removeEventListener('resize', onResize);
+      pengamat.disconnect();
     },
   };
 }

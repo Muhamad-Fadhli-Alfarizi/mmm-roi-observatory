@@ -182,3 +182,25 @@ test_that("official_context_jakarta.json memuat NJOP, banjir, & kepadatan resmi 
   }
   expect_equal(sum(unlist(of$klaster$jumlah)), 261)
 })
+
+test_that("lingkungan_jakarta.json & kelurahan-media.json lengkap untuk 267 kelurahan", {
+  rm <- jsonlite::fromJSON(file.path(data_dir, "region_metrics.json"), simplifyVector = FALSE)
+  kode <- vapply(rm$kelurahan, function(k) k$kode_kel, character(1))
+
+  li <- jsonlite::fromJSON(file.path(data_dir, "lingkungan_jakarta.json"), simplifyVector = FALSE)
+  expect_true(grepl("ODbL", li$metadata$lisensi) && grepl("CC BY 4.0", li$metadata$lisensi))
+  expect_setequal(names(li$kelurahan), kode)
+  for (k in names(li$kelurahan)) {
+    v <- li$kelurahan[[k]]
+    expect_true(v$el >= 0 && v$el < 100)
+    if (startsWith(k, "31.01")) expect_null(v$hj) else expect_true(v$hj >= 0 && v$hj <= 100)
+  }
+
+  md <- jsonlite::fromJSON(file.path(data_dir, "kelurahan-media.json"), simplifyVector = FALSE)
+  expect_setequal(names(md$items), kode)
+  for (m in md$items) {
+    expect_true(file.exists(file.path(root_dir, "docs", m$path)))
+    expect_true(grepl("^(CC0|CC BY|Public domain)", m$lisensi) && !grepl("NC|ND", m$lisensi))
+    expect_true(startsWith(m$sumber_url, "https://commons.wikimedia.org/wiki/File:") && nzchar(m$pembuat))
+  }
+})

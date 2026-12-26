@@ -11,6 +11,7 @@ import {
   parseUserListingCsv,
   buildBlankListingCsvTemplate,
 } from '../docs/js/spatial-stats.js';
+import { LAPISAN, GRUP_LAPISAN, median, persentil, spearman, pembacaNilai } from '../docs/js/layers.js';
 
 function makeGrid4x4Weights() {
   const n = 16;
@@ -213,4 +214,32 @@ test('analyzeSpatialNjop memakai 261 kelurahan daratan, koreksi FDR, & lag dalam
     assert.equal(r.klaster === 'NS', !(r.qValue < 0.05), r.nama_kel);
   }
   assert.ok(res.lisaRows.every((r) => r.lagHargaM2 > 1e6));
+});
+
+test('median, persentil, dan spearman sesuai hitungan tangan', () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), null);
+  assert.equal(persentil(30, [10, 20, 30, 40, 50]), 50);
+  assert.equal(persentil(10, [10, 20, 30, 40, 50]), 0);
+  assert.equal(spearman([1, 2, 3, 4], [10, 100, 1000, 10000]), 1);
+  assert.equal(spearman([1, 2, 3, 4], [4, 3, 2, 1]), -1);
+  // Nilai kembar memakai peringkat rata-rata: peringkat x = 1,5 1,5 3 4
+  assert.ok(Math.abs(spearman([1, 1, 2, 3], [1, 2, 3, 4]) - 0.9486832980505138) < 1e-12);
+  assert.equal(spearman([1, 1, 1], [1, 2, 3]), null);
+});
+
+test('tiap lapisan peta punya nama, penjelasan, kelompok, dan nilai dari data repo', () => {
+  const baca = (f) => JSON.parse(fs.readFileSync(new URL(`../docs/data/${f}.json`, import.meta.url), 'utf8'));
+  const resmi = baca('official_context_jakarta').kelurahan;
+  const ling = baca('lingkungan_jakarta').kelurahan;
+  const trMap = baca('transit_accessibility').kelurahan;
+  const amMap = baca('amenities_jakarta').kelurahan;
+  const kode = '31.71.06.1001';
+  const menteng = { kode_kel: kode, resmi: resmi[kode], ling: ling[kode] };
+  for (const [m, l] of Object.entries(LAPISAN)) {
+    assert.ok(l.nama && l.ket && GRUP_LAPISAN.includes(l.grup), m);
+    if (l.sampel || m === 'lisa') continue;
+    assert.ok(Number.isFinite(pembacaNilai(m, { trMap, amMap })(menteng)), m);
+  }
 });
