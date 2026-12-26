@@ -12,6 +12,10 @@
 export const LAMP_RAMP = ['#1A2238', '#2A3050', '#4B3F52', '#8A5A44', '#D98A33', '#FFB547', '#FFE2A8'];
 export const NEG_RAMP = ['#122334', '#1E445A', '#368096', '#5CC8D7'];
 
+export const KLASTER_COLORS = ['#C98A00', '#1FA07F', '#5B93EE', '#B4553C'];
+/** Metrik yang sebarannya miring: warna mengikuti log1p agar kelurahan bernilai kecil tetap terbedakan. */
+const LOG_METRICS = new Set(['njop', 'padat', 'banjir', 'harga']);
+
 const LISA_COLORS = {
   HH: '#FFB547',
   HL: '#D98A33',
@@ -108,8 +112,9 @@ function unionBbox(items) {
 }
 
 function colorForValue(val, scale, metricKey) {
+  if (metricKey === 'lisa') return LISA_COLORS[val] || null;
   if (val === null || val === undefined || Number.isNaN(Number(val))) return null;
-  if (metricKey === 'lisa') return LISA_COLORS[val] || '#1A2238';
+  if (metricKey === 'klaster') return KLASTER_COLORS[val] || null;
   const n = Number(val);
   if (n < 0 && scale.minNeg < 0) {
     const t = Math.min(1, Math.max(0, Math.abs(n) / Math.abs(scale.minNeg)));
@@ -117,15 +122,25 @@ function colorForValue(val, scale, metricKey) {
     return NEG_RAMP[idx];
   }
   if (scale.maxPos <= scale.minPos) return LAMP_RAMP[4];
-  const t = Math.min(1, Math.max(0, (n - scale.minPos) / (scale.maxPos - scale.minPos)));
+  const f = LOG_METRICS.has(metricKey) ? Math.log1p : (v) => v;
+  const t = Math.min(1, Math.max(0, (f(n) - f(scale.minPos)) / (f(scale.maxPos) - f(scale.minPos))));
   const idx = Math.min(LAMP_RAMP.length - 1, Math.floor(t * LAMP_RAMP.length));
   return LAMP_RAMP[idx];
+}
+
+/** Jumlah kejadian banjir tercatat dari seluruh bulan yang tersedia. */
+export function totalBanjir(resmi) {
+  return resmi.bj.reduce((a, b) => a + b, 0);
 }
 
 export function getMetricValue(item, lisaItem, metricKey, transitItem = null, amenityItem = null) {
   if (metricKey === 'transit') return transitItem?.s ?? null;
   if (metricKey === 'amenities') return amenityItem?.s ?? null;
   if (!item) return null;
+  if (metricKey === 'njop') return item.resmi?.nj[2] ?? null;
+  if (metricKey === 'banjir') return item.resmi ? totalBanjir(item.resmi) : null;
+  if (metricKey === 'padat') return item.resmi?.pd ?? null;
+  if (metricKey === 'klaster') return item.resmi?.k ?? null;
   if (metricKey === 'harga') return item.median_harga_m2_idr ?? null;
   if (metricKey === 'yield') return item.gross_yield_pct ?? null;
   if (metricKey === 'growth') return item.pertumbuhan_yoy_pct ?? null;

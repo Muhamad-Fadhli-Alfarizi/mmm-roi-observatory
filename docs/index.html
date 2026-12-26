@@ -17,9 +17,9 @@
   <meta name="twitter:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
   <meta name="twitter:image" content="https://muhamad-fadhli-alfarizi.github.io/jakarta-property-roi/og-image.svg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%232A3858' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/tokens.css?v=16" />
-  <link rel="stylesheet" href="css/base.css?v=16" />
-  <link rel="stylesheet" href="css/components.css?v=16" />
+  <link rel="stylesheet" href="css/tokens.css?v=17" />
+  <link rel="stylesheet" href="css/base.css?v=17" />
+  <link rel="stylesheet" href="css/components.css?v=17" />
 </head>
 <body>
   <a href="#side-panel" class="skip-link">Loncat ke panel data</a>
@@ -71,13 +71,18 @@
 
         <div class="map-ctrl-tl">
           <div class="seg" role="group" aria-label="Metrik peta">
-            <button type="button" class="seg-btn is-active" data-metric="harga">Harga/m²</button>
-            <button type="button" class="seg-btn" data-metric="yield">Yield</button>
-            <button type="button" class="seg-btn" data-metric="growth">Pertumbuhan</button>
-            <button type="button" class="seg-btn" data-metric="roi">ROI</button>
-            <span class="seg-divider" aria-hidden="true"></span>
+            <button type="button" class="seg-btn" data-metric="harga" data-sample hidden>Harga/m²</button>
+            <button type="button" class="seg-btn" data-metric="yield" data-sample hidden>Yield</button>
+            <button type="button" class="seg-btn" data-metric="growth" data-sample hidden>Pertumbuhan</button>
+            <button type="button" class="seg-btn" data-metric="roi" data-sample hidden>ROI</button>
+            <span class="seg-divider" aria-hidden="true" data-sample hidden></span>
+            <button type="button" class="seg-btn is-active" data-metric="njop">NJOP tanah</button>
+            <button type="button" class="seg-btn" data-metric="banjir">Banjir</button>
+            <button type="button" class="seg-btn" data-metric="padat">Kepadatan</button>
             <button type="button" class="seg-btn" data-metric="transit">Transit</button>
             <button type="button" class="seg-btn" data-metric="amenities">Fasilitas</button>
+            <span class="seg-divider" aria-hidden="true"></span>
+            <button type="button" class="seg-btn" data-metric="klaster">Klaster</button>
             <button type="button" class="seg-btn" data-metric="lisa" id="btn-metric-lisa" hidden>LISA</button>
           </div>
           <div class="onboard-pill" id="onboard-pill" role="status" hidden>
@@ -175,6 +180,7 @@
 
             <div class="panel-sec" id="calc-decision-sec" style="padding:10px 16px;display:flex;flex-direction:column;gap:8px;">
               <div class="decision-targets" id="calc-decision-targets" hidden></div>
+              <div class="decision-targets" id="calc-njop" hidden></div>
               <div class="decision-targets" id="calc-eval-std" hidden></div>
               <div id="calc-compare-box" hidden></div>
             </div>
@@ -432,7 +438,18 @@
             <div class="panel-sec" id="data-spatial-sec"></div>
 
             <div class="panel-sec">
-              <div class="sec-head"><span class="sec-label">Keandalan per Wilayah</span></div>
+              <div class="sec-head"><span class="sec-label">Klaster Wilayah (K-Means)</span></div>
+              <table class="compact-table">
+                <thead>
+                  <tr><th>Klaster</th><th class="num">Kel.</th><th class="num">NJOP</th><th class="num">Banjir</th><th class="num">Stasiun</th></tr>
+                </thead>
+                <tbody id="klaster-tbody"></tbody>
+              </table>
+              <p class="empty-hint" id="klaster-note" style="margin-top:8px;"></p>
+            </div>
+
+            <div class="panel-sec">
+              <div class="sec-head"><span class="sec-label">Keandalan Sampel per Wilayah</span></div>
               <table class="compact-table">
                 <thead>
                   <tr><th>Wilayah</th><th class="num">Kel.</th><th class="num">n</th><th style="text-align:right;">Status</th></tr>
@@ -485,6 +502,6 @@
     <div class="popover-body" id="sources-popover-body"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

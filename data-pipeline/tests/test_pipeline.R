@@ -164,3 +164,21 @@ test_that("amenities_jakarta.json memuat 267 kelurahan & fasilitas RS/Mal/Kampus
   expect_gte(as.integer(gambir$s), 50)
   expect_null(am$kelurahan[["31.01.01.1001"]]$s)
 })
+
+test_that("official_context_jakarta.json memuat NJOP, banjir, & kepadatan resmi 267 kelurahan", {
+  p <- file.path(data_dir, "official_context_jakarta.json")
+  expect_true(file.exists(p))
+  expect_true(file.size(p) < 60 * 1024)
+
+  of <- jsonlite::fromJSON(p, simplifyVector = FALSE)
+  rm <- jsonlite::fromJSON(file.path(data_dir, "region_metrics.json"), simplifyVector = FALSE)
+  expect_setequal(names(of$kelurahan), vapply(rm$kelurahan, function(k) k$kode_kel, character(1)))
+  for (k in of$kelurahan) {
+    nj <- unlist(k$nj)
+    expect_equal(length(nj), 5)
+    expect_false(is.unsorted(nj))
+    expect_equal(length(k$bj), length(of$metadata$bulan_banjir))
+    expect_gt(k$pd, 0)
+  }
+  expect_equal(sum(unlist(of$klaster$jumlah)), 261)
+})

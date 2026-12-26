@@ -5,10 +5,10 @@
  */
 
 import { hydrateIcons } from './icons.js';
-import { createCityLightMap, getMetricValue } from './jakarta-map.js';
+import { createCityLightMap, getMetricValue, totalBanjir } from './jakarta-map.js';
 import { calculatePropertyRoi, compareAlternativeAssets, checkAssumptionWarnings, solveDecisionTargets, compareBuyVsRent, evaluateInvestmentMetrics } from './roi-engine.js';
 import { runMonteCarloSimulation } from './monte-carlo.js';
-import { analyzeSpatialPricing, parseUserListingCsv, buildBlankListingCsvTemplate } from './spatial-stats.js';
+import { analyzeSpatialPricing, analyzeSpatialNjop, parseUserListingCsv, buildBlankListingCsvTemplate } from './spatial-stats.js';
 import { renderMonteCarloSvg, renderAssetCompareSvg, renderBuyVsRentSvg } from './charts.js';
 import {
   fmtPct,
@@ -22,6 +22,7 @@ import {
   renderKelurahanDetailView,
   renderCalcCosts,
   renderCalcEvalStd,
+  renderCalcNjop,
   renderDataTabContent,
   renderSourcesPopover,
   buildCalcSummaryText,
@@ -30,7 +31,10 @@ import {
 
 const IS_DEV = new URLSearchParams(window.location.search).get('dev') === '1';
 const VALID_TABS = new Set(['wilayah', 'kalkulator', 'data']);
-const VALID_METRICS = new Set(['harga', 'yield', 'growth', 'roi', 'transit', 'amenities', 'lisa']);
+const VALID_METRICS = new Set(['njop', 'banjir', 'padat', 'klaster', 'harga', 'yield', 'growth', 'roi', 'transit', 'amenities', 'lisa']);
+/** Metrik yang baru terisi setelah pengguna memuat sampel harga/sewa. */
+const SAMPLE_METRICS = new Set(['harga', 'yield', 'growth', 'roi']);
+const SCREENER_KOSONG = { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '', maxNjopJt: '', banjir: '' };
 const ONBOARD_KEY = 'jkt_roi_onboard_dismissed_v1';
 
 const state = {
@@ -45,7 +49,9 @@ const state = {
   transitAccess: null,
   amenities: null,
   demographics: null,
-  screener: { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' },
+  official: null,
+  screener: { ...SCREENER_KOSONG },
+  sorotan: null,
   activeStation: null,
   savedScenarioA: null,
   spatialWeights: null,
@@ -53,9 +59,9 @@ const state = {
   mediaMap: {},
   mediaMeta: null,
   taxCfg: null,
-  jktAvg: { harga: null, yield: null, growth: null, roi: null },
+  jktAvg: { njop: null, harga: null, yield: null, growth: null, roi: null },
   activeTab: 'wilayah',
-  activeMetric: 'harga',
+  activeMetric: 'njop',
   selectedKodeKel: null,
   activeKota: null,
   isRented: false,
@@ -73,12 +79,34 @@ function computeJakartaAverages(metrics) {
     const vals = metrics.kelurahan.map(fn).filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number);
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
+  const njop = metrics.kelurahan.map((k) => k.resmi?.nj[2]).filter(Boolean).sort((a, b) => a - b);
   return {
+    njop: njop.length ? njop[Math.floor(njop.length / 2)] : null,
     harga: avg((k) => k.median_harga_m2_idr),
     yield: avg((k) => k.gross_yield_pct),
     growth: avg((k) => k.pertumbuhan_yoy_pct),
     roi: avg((k) => k.estimasi_roi_pct),
   };
+}
+
+/** Tempelkan data resmi (NJOP, banjir, kepadatan, klaster) ke tiap kelurahan sebagai `resmi`. */
+function attachOfficial(metrics, official) {
+  return { ...metrics, kelurahan: metrics.kelurahan.map((k) => ({ ...k, resmi: official.kelurahan[k.kode_kel] || null })) };
+}
+
+function hasSample() {
+  return Boolean(state.activeRegionMetrics?.kelurahan.some((k) => Number(k.median_harga_m2_idr) > 0));
+}
+
+function defaultMetric() {
+  return hasSample() ? 'harga' : 'njop';
+}
+
+/** Sampel harga yang cukup selalu didahulukan; tanpa itu, pola spasial dihitung dari NJOP. */
+function runSpatial(metrics) {
+  const opt = { transitAccessibility: state.transitAccess };
+  const sampel = analyzeSpatialPricing(metrics, state.spatialWeights, opt);
+  return sampel.status === 'aktif' ? sampel : analyzeSpatialNjop(metrics, state.spatialWeights, opt);
 }
 
 // ---------- URL Hash State (#tab=...&metric=...&kel=...) ----------
@@ -99,7 +127,7 @@ function readHashState() {
 function writeHashState() {
   const params = new URLSearchParams();
   if (state.activeTab !== 'wilayah') params.set('tab', state.activeTab);
-  if (state.activeMetric !== 'harga') params.set('metric', state.activeMetric);
+  if (state.activeMetric !== defaultMetric()) params.set('metric', state.activeMetric);
   if (state.selectedKodeKel) params.set('kel', state.selectedKodeKel);
   const qs = params.toString();
   const target = qs ? `#${qs}` : window.location.pathname + window.location.search;
@@ -179,9 +207,13 @@ function switchTab(tabId) {
   writeHashState();
   if (state.activeTab === 'kalkulator') recomputeCalculator();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics, state.amenities);
-    document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
+    renderDataTab();
   }
+}
+
+function renderDataTab() {
+  renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics, state.amenities, state.official);
+  document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
 }
 
 function setPopoverOpen(open) {
@@ -204,7 +236,7 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 
 function isScreenerActive() {
   const s = state.screener;
-  return Boolean(s.rail || s.scbd || s.amenity || s.kota || s.maxHargaJt);
+  return Object.values(s).some(Boolean);
 }
 
 function computeScreenerMatches() {
@@ -229,6 +261,8 @@ function computeScreenerMatches() {
     if (s.amenity === 'ml_15' && !(am?.d_ml !== null && am?.d_ml !== undefined && am.d_ml <= 1.5)) return false;
     if (s.amenity === 'am_75' && !(am?.s !== null && am?.s !== undefined && am.s >= 75)) return false;
     if (s.maxHargaJt && !(k.median_harga_m2_idr && k.median_harga_m2_idr <= Number(s.maxHargaJt) * 1e6)) return false;
+    if (s.maxNjopJt && !(k.resmi && k.resmi.nj[2] <= Number(s.maxNjopJt) * 1e6)) return false;
+    if (s.banjir && !(k.resmi && totalBanjir(k.resmi) <= Number(s.banjir))) return false;
     return true;
   });
 
@@ -242,6 +276,7 @@ function computeScreenerMatches() {
 }
 
 function applyScreener() {
+  state.sorotan = null;
   state.activeStation = null;
   state.map?.clearStationRadius();
   const active = isScreenerActive();
@@ -261,7 +296,8 @@ function applyScreener() {
 }
 
 function resetScreener() {
-  state.screener = { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' };
+  state.screener = { ...SCREENER_KOSONG };
+  state.sorotan = null;
   clearActiveKota();
   state.map?.setFilterMatches(null);
   refreshWilayahPanel();
@@ -319,6 +355,12 @@ function refreshWilayahPanel() {
         screenerMatches: scrActive ? computeScreenerMatches() : null,
         isScreenerActive: scrActive,
         stationState: state.activeStation,
+        activeMetric: state.activeMetric,
+        official: state.official,
+        spatialAnalysis: state.spatialAnalysis,
+        sorotan: state.sorotan,
+        onSorot: (grup) => toggleSorotan(grup),
+        onOpenData: () => switchTab('data'),
         onScreenerChange: (key, val) => {
           state.screener[key] = val;
           applyScreener();
@@ -343,6 +385,7 @@ function refreshWilayahPanel() {
     spatialWeights: state.spatialWeights,
     transitAccess: state.transitAccess,
     amenitiesData: state.amenities,
+    official: state.official,
     onClose: () => selectKelurahan(null, true),
     onSelectNeighbor: (nbrKode) => selectKelurahan(nbrKode, true),
     onCalcHere: (kelItem) => {
@@ -358,6 +401,19 @@ function refreshWilayahPanel() {
     },
     onOpenSources: () => setPopoverOpen(true),
   });
+}
+
+/** Sorot satu klaster wilayah atau satu kategori LISA di peta; klik ulang untuk menghapus. */
+function toggleSorotan(grup) {
+  state.sorotan = state.sorotan === grup ? null : grup;
+  const lisaByKode = state.spatialAnalysis?.lisaByKode || {};
+  const cocok = state.sorotan === null ? null : state.activeRegionMetrics.kelurahan
+    .filter((k) => String(getMetricValue(k, lisaByKode[k.kode_kel], state.activeMetric)) === state.sorotan)
+    .map((k) => k.kode_kel);
+  clearActiveKota();
+  state.map?.setFilterMatches(cocok ? new Set(cocok) : null);
+  refreshWilayahPanel();
+  document.querySelector(`[data-sorot="${grup}"]`)?.focus();
 }
 
 function clearActiveKota() {
@@ -398,8 +454,15 @@ function updateLisaButtonVisibility() {
   const active = state.spatialAnalysis?.status === 'aktif';
   btn.hidden = !active;
   if (!active && state.activeMetric === 'lisa') {
-    setMetric('harga');
+    setMetric(defaultMetric());
   }
+}
+
+/** Harga/m², Yield, Pertumbuhan, dan ROI baru tampil setelah sampel dimuat. */
+function updateSampleButtonsVisibility() {
+  const ada = hasSample();
+  document.querySelectorAll('[data-sample]').forEach((el) => { el.hidden = !ada; });
+  if (!ada && SAMPLE_METRICS.has(state.activeMetric)) setMetric(defaultMetric());
 }
 
 function syncContextControlUi() {
@@ -419,13 +482,20 @@ function syncContextControlUi() {
 }
 
 function setMetric(metricKey) {
-  state.activeMetric = VALID_METRICS.has(metricKey) ? metricKey : 'harga';
+  const boleh = VALID_METRICS.has(metricKey) && (hasSample() || !SAMPLE_METRICS.has(metricKey));
+  state.activeMetric = boleh ? metricKey : defaultMetric();
+  if (state.sorotan !== null) {
+    state.sorotan = null;
+    state.map?.setFilterMatches(isScreenerActive() ? new Set(computeScreenerMatches().map((k) => k.kode_kel)) : null);
+  }
   document.querySelectorAll('[data-metric]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.metric === state.activeMetric);
+    b.setAttribute('aria-pressed', String(b.dataset.metric === state.activeMetric));
   });
   state.map?.setMetric(state.activeMetric);
   syncContextControlUi();
   writeHashState();
+  if (!state.selectedKodeKel && !state.activeStation) refreshWilayahPanel();
 }
 
 function setDemoBadges(on) {
@@ -464,24 +534,24 @@ function renderScaleBar(kmPerPx) {
 }
 
 function applyMetrics(nextMetrics, isLocalCsv = false) {
+  const adaSebelumnya = hasSample();
   state.activeRegionMetrics = nextMetrics;
   state.usingLocalCsv = isLocalCsv;
   state.allKelMap = new Map(nextMetrics.kelurahan.map((k) => [k.kode_kel, k]));
   state.jktAvg = computeJakartaAverages(nextMetrics);
-  state.spatialAnalysis = analyzeSpatialPricing(nextMetrics, state.spatialWeights, {
-    transitAccessibility: state.transitAccess,
-  });
+  state.spatialAnalysis = runSpatial(nextMetrics);
 
   const scale = state.map?.setData(nextMetrics, state.spatialAnalysis);
   renderMapLegend(document.getElementById('map-legend'), state.activeMetric, scale, state.showContext);
   updateLisaButtonVisibility();
+  updateSampleButtonsVisibility();
+  if (hasSample() && !adaSebelumnya) setMetric('harga');
   const resetBtn = document.getElementById('btn-reset-csv');
   if (resetBtn) resetBtn.hidden = !isLocalCsv;
 
   refreshWilayahPanel();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics, state.amenities);
-    document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
+    renderDataTab();
   }
 }
 
@@ -830,6 +900,7 @@ function recomputeCalculator() {
     amenityScore: state.amenities?.kelurahan?.[inputs.kodeKel]?.s ?? null,
   });
   renderCalcEvalStd(document.getElementById('calc-eval-std'), evalStd, inputs);
+  renderCalcNjop(document.getElementById('calc-njop'), inputs, kelObj);
 
   // Perbandingan Skenario A vs B (jika A tersimpan)
   renderCompareBox();
@@ -959,7 +1030,8 @@ function wireEvents() {
   document.getElementById('btn-reset-map')?.addEventListener('click', () => {
     document.getElementById('btn-kep-seribu')?.classList.remove('is-active');
     state.activeStation = null;
-    state.screener = { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' };
+    state.screener = { ...SCREENER_KOSONG };
+    state.sorotan = null;
     state.map?.clearStationRadius();
     state.map?.setFilterMatches(null);
     selectKelurahan(null, true);
@@ -1188,7 +1260,7 @@ async function boot() {
   hydrateIcons();
   const initHash = readHashState();
 
-  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes] = await Promise.all([
+  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes, offRes] = await Promise.all([
     fetch('data/market_summary.json'),
     fetch('data/benchmarks.json'),
     fetch('data/region_metrics.json'),
@@ -1201,14 +1273,16 @@ async function boot() {
     fetch('data/spatial_weights_jakarta.json'),
     fetch('config/tax.json'),
     fetch('data/kelurahan-media.json'),
+    fetch('data/official_context_jakarta.json'),
   ]);
-  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes]) {
+  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes, offRes]) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   }
 
   state.market = await marketRes.json();
   state.benchmarks = await benchRes.json();
-  state.repoRegionMetrics = await regRes.json();
+  state.official = await offRes.json();
+  state.repoRegionMetrics = attachOfficial(await regRes.json(), state.official);
   state.kelGeojson = await kelGeoRes.json();
   state.kotaGeojson = await kotaGeoRes.json();
   state.contextLines = await ctxRes.json();
@@ -1231,13 +1305,10 @@ async function boot() {
   state.activeRegionMetrics = initialMetrics;
   state.allKelMap = new Map(initialMetrics.kelurahan.map((k) => [k.kode_kel, k]));
   state.jktAvg = computeJakartaAverages(initialMetrics);
-  state.spatialAnalysis = analyzeSpatialPricing(initialMetrics, state.spatialWeights, {
-    transitAccessibility: state.transitAccess,
-  });
+  state.spatialAnalysis = runSpatial(initialMetrics);
 
-  if (initHash.metric && (initHash.metric !== 'lisa' || state.spatialAnalysis?.status === 'aktif')) {
-    state.activeMetric = initHash.metric;
-  }
+  const hashOk = initHash.metric && (hasSample() || !SAMPLE_METRICS.has(initHash.metric));
+  state.activeMetric = hashOk ? initHash.metric : defaultMetric();
   state.selectedKodeKel = initHash.kel && state.allKelMap.has(initHash.kel) ? initHash.kel : null;
 
   const tooltip = document.getElementById('map-tooltip');
@@ -1276,7 +1347,16 @@ async function boot() {
       const m = state.activeMetric;
       let shortLine = valText;
       let isEmpty = valText === 'Data belum tersedia';
-      if (m === 'harga') {
+      if (m === 'njop') {
+        shortLine = `NJOP ${valText}`;
+      } else if (m === 'banjir') {
+        shortLine = `Banjir ${valText}`;
+      } else if (m === 'padat') {
+        shortLine = `${valText} (2019)`;
+      } else if (m === 'klaster') {
+        shortLine = item.resmi?.k === null ? 'Tidak ikut klaster' : state.official.klaster.label[item.resmi.k];
+        isEmpty = item.resmi?.k === null;
+      } else if (m === 'harga') {
         shortLine = item.median_harga_m2_idr ? valText : 'Harga belum tersedia';
         isEmpty = !item.median_harga_m2_idr;
       } else if (m === 'yield') {
@@ -1329,6 +1409,7 @@ async function boot() {
   });
   syncContextControlUi();
   updateLisaButtonVisibility();
+  updateSampleButtonsVisibility();
   resetCalcDefaults();
   renderSourcesPopover(document.getElementById('sources-popover-body'), state.taxCfg, () => {
     setPopoverOpen(false);

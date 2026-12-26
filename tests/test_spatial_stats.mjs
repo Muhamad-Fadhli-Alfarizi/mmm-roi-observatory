@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   MIN_SPATIAL_KELURAHAN,
   computeGlobalMoran,
   computeLocalMoranLisa,
   computeKelurahanPriceRelationships,
   analyzeSpatialPricing,
+  analyzeSpatialNjop,
   parseUserListingCsv,
   buildBlankListingCsvTemplate,
 } from '../docs/js/spatial-stats.js';
@@ -174,4 +176,41 @@ test('parseUserListingCsv memvalidasi baris secara ketat dan mengagregasi kelura
   assert.equal(menteng.median_harga_m2_idr, 50000000);
   assert.equal(senayan.median_harga_m2_idr, 50000000);
   assert.equal(baseRegionMetrics.kelurahan[0].median_harga_m2_idr, undefined);
+});
+
+const bacaData = (nama) => JSON.parse(fs.readFileSync(new URL(`../docs/data/${nama}`, import.meta.url), 'utf8'));
+
+test('official_context_jakarta.json memuat 267 kelurahan dengan NJOP berurutan & klaster konsisten', () => {
+  const off = bacaData('official_context_jakarta.json');
+  const kode = Object.keys(off.kelurahan);
+  assert.deepEqual(kode.sort(), bacaData('region_metrics.json').kelurahan.map((k) => k.kode_kel).sort());
+  const jumlah = off.klaster.label.map(() => 0);
+  for (const [k, r] of Object.entries(off.kelurahan)) {
+    assert.equal(r.nj.length, 5);
+    assert.ok(r.nj.every((v, i) => v > 0 && (i === 0 || v >= r.nj[i - 1])), k);
+    assert.equal(r.bj.length, off.metadata.bulan_banjir.length);
+    assert.ok(r.pd > 0, k);
+    assert.equal(r.k === null, k.startsWith('31.01'), k);
+    if (r.k !== null) jumlah[r.k] += 1;
+  }
+  assert.deepEqual(jumlah, off.klaster.jumlah);
+  assert.equal(Object.values(off.kelurahan).flatMap((r) => r.bj).reduce((a, b) => a + b, 0), 625);
+});
+
+test('analyzeSpatialNjop memakai 261 kelurahan daratan, koreksi FDR, & lag dalam rupiah', () => {
+  const off = bacaData('official_context_jakarta.json').kelurahan;
+  const rm = bacaData('region_metrics.json');
+  const metrics = { ...rm, kelurahan: rm.kelurahan.map((k) => ({ ...k, resmi: off[k.kode_kel] })) };
+  const res = analyzeSpatialNjop(metrics, bacaData('spatial_weights_jakarta.json'));
+  assert.equal(res.status, 'aktif');
+  assert.equal(res.basis, 'njop');
+  assert.equal(res.nKelurahanTeramati, 261);
+  assert.ok(res.globalMoran.I > 0.6 && res.globalMoran.I < 0.7);
+  assert.equal(res.globalMoran.pValue, 0.001);
+  assert.equal(Object.values(res.lisaCounts).reduce((a, b) => a + b, 0), 261);
+  for (const r of res.lisaRows) {
+    assert.ok(r.qValue >= r.pValue - 1e-4);
+    assert.equal(r.klaster === 'NS', !(r.qValue < 0.05), r.nama_kel);
+  }
+  assert.ok(res.lisaRows.every((r) => r.lagHargaM2 > 1e6));
 });
