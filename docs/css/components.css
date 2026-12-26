@@ -381,15 +381,19 @@
 
 .map-tooltip {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 30;
   pointer-events: none;
-  padding: 7px 10px;
+  padding: 6px 9px;
   border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: var(--bg-1);
-  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line-strong);
+  background: rgba(13, 20, 36, 0.96);
+  box-shadow: var(--surface-hi), var(--shadow-float);
   font-size: var(--fs-12);
   white-space: nowrap;
+  will-change: transform;
+  transition: opacity 110ms var(--ease-city);
 }
 
 .map-tooltip-name {

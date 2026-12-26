@@ -1241,6 +1241,17 @@ async function boot() {
   state.selectedKodeKel = initHash.kel && state.allKelMap.has(initHash.kel) ? initHash.kel : null;
 
   const tooltip = document.getElementById('map-tooltip');
+  let lastTipKey = '';
+  let cachedStageW = 0;
+  let cachedStageH = 0;
+  const updateStageSize = () => {
+    if (!tooltip?.parentElement) return;
+    cachedStageW = tooltip.parentElement.clientWidth;
+    cachedStageH = tooltip.parentElement.clientHeight;
+  };
+  updateStageSize();
+  window.addEventListener('resize', updateStageSize, { passive: true });
+
   state.map = createCityLightMap({
     canvas: document.getElementById('city-map-canvas'),
     kelurahanGeojson: state.kelGeojson,
@@ -1257,23 +1268,58 @@ async function boot() {
     onSelect: (kode) => selectKelurahan(kode, true),
     onHover: (item, sx, sy, valText, extra = null) => {
       if (!tooltip) return;
-      if (!item) { tooltip.hidden = true; return; }
-      const isEmpty = valText === 'Data belum tersedia';
-      let subLine = item.nama_kec;
-      if (state.activeMetric === 'transit' && extra?.transit?.st) {
-        subLine = `${extra.transit.st} (${extra.transit.m}) · ${fmtNum(extra.transit.d, 1)} km`;
-      } else if (state.activeMetric === 'amenities' && extra?.amenity?.d_rs !== null && extra?.amenity?.d_rs !== undefined) {
-        subLine = `RS ${fmtNum(extra.amenity.d_rs, 1)} km · Mal ${fmtNum(extra.amenity.d_ml, 1)} km`;
+      if (!item) {
+        if (!tooltip.hidden) tooltip.hidden = true;
+        lastTipKey = '';
+        return;
       }
-      tooltip.innerHTML = `<div class="map-tooltip-name">${item.nama_kel}</div>
-        <div class="map-tooltip-meta">${subLine}</div>
-        <div class="map-tooltip-val ${isEmpty ? 'is-muted' : ''}">${valText}</div>`;
-      tooltip.hidden = false;
-      const stageRect = tooltip.parentElement.getBoundingClientRect();
-      const tx = Math.min(stageRect.width - 210, Math.max(10, sx + 14));
-      const ty = Math.min(stageRect.height - 64, Math.max(10, sy - 10));
-      tooltip.style.left = `${tx}px`;
-      tooltip.style.top = `${ty}px`;
+      const m = state.activeMetric;
+      let shortLine = valText;
+      let isEmpty = valText === 'Data belum tersedia';
+      if (m === 'harga') {
+        shortLine = item.median_harga_m2_idr ? valText : 'Harga belum tersedia';
+        isEmpty = !item.median_harga_m2_idr;
+      } else if (m === 'yield') {
+        const hasY = item.gross_yield_pct !== null && item.gross_yield_pct !== undefined;
+        shortLine = hasY ? `Yield ${valText}` : 'Yield belum tersedia';
+        isEmpty = !hasY;
+      } else if (m === 'growth') {
+        const hasG = item.pertumbuhan_yoy_pct !== null && item.pertumbuhan_yoy_pct !== undefined;
+        shortLine = hasG ? `Tumbuh ${valText} YoY` : 'Pertumbuhan belum tersedia';
+        isEmpty = !hasG;
+      } else if (m === 'roi') {
+        const hasR = item.estimasi_roi_pct !== null && item.estimasi_roi_pct !== undefined;
+        shortLine = hasR ? `ROI ${valText}/thn` : 'ROI belum tersedia';
+        isEmpty = !hasR;
+      } else if (m === 'transit') {
+        if (extra?.transit?.st) {
+          shortLine = `Transit ${extra.transit.s}/100 · ${extra.transit.st} ${fmtNum(extra.transit.d, 1)} km`;
+          isEmpty = false;
+        } else {
+          shortLine = 'Akses laut';
+          isEmpty = true;
+        }
+      } else if (m === 'amenities') {
+        if (extra?.amenity?.s !== null && extra?.amenity?.s !== undefined) {
+          shortLine = `Fasilitas ${extra.amenity.s}/100 · Mal ${fmtNum(extra.amenity.d_ml, 1)} km`;
+          isEmpty = false;
+        } else {
+          shortLine = 'Akses laut';
+          isEmpty = true;
+        }
+      }
+      const tipKey = `${item.kode_kel}|${m}|${shortLine}`;
+      if (tipKey !== lastTipKey) {
+        lastTipKey = tipKey;
+        tooltip.innerHTML = `<div class="map-tooltip-name">${item.nama_kel}</div>
+          <div class="map-tooltip-val ${isEmpty ? 'is-muted' : ''}">${shortLine}</div>`;
+      }
+      if (tooltip.hidden) tooltip.hidden = false;
+      const wMax = cachedStageW || 800;
+      const hMax = cachedStageH || 600;
+      const tx = Math.min(wMax - 220, Math.max(10, sx + 14));
+      const ty = Math.min(hMax - 54, Math.max(10, sy - 10));
+      tooltip.style.transform = `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
     },
     onScaleChange: renderScaleBar,
   });
