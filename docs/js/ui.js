@@ -5,7 +5,7 @@
 
 import { iconSvg } from './icons.js';
 import { LAMP_RAMP, NEG_RAMP } from './jakarta-map.js';
-import { renderSparklineSvg, renderMoranScatterSvg, renderBarListSvg } from './charts.js';
+import { renderSparklineSvg, renderIhprChartSvg, renderMoranScatterSvg, renderBarListSvg } from './charts.js';
 
 export function fmtNum(val, digits = 1) {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
@@ -50,7 +50,7 @@ export function fmtRpShort(val) {
 }
 
 export function formatMetricValue(val, metricKey) {
-  if (val === null || val === undefined) return 'Belum tersedia';
+  if (val === null || val === undefined) return 'Data belum tersedia';
   if (metricKey === 'harga') return fmtRpM2(val);
   if (metricKey === 'yield') return fmtPct(val, 2);
   if (metricKey === 'growth' || metricKey === 'roi') return fmtPct(val, 2, true);
@@ -61,8 +61,21 @@ export function formatMetricValue(val, metricKey) {
   return String(val);
 }
 
-export function renderMapLegend(container, metricKey, scale) {
+function formatScaleBound(val, metricKey) {
+  if (metricKey === 'harga') {
+    const n = Number(val);
+    return n >= 1e6 ? `Rp ${fmtNum(n / 1e6, 1)} jt` : `Rp ${fmtInt(n)}`;
+  }
+  if (metricKey === 'yield') return fmtPct(val, 1);
+  return fmtPct(val, 1, true);
+}
+
+export function renderMapLegend(container, metricKey, scale, showContext = true) {
   if (!container) return;
+  const transitHtml = showContext
+    ? `<span class="legend-sep" aria-hidden="true"></span><span class="legend-dot" title="Jalur MRT/LRT &amp; tol utama (OpenStreetMap ODbL)"><i class="legend-transit-line"></i><span>MRT/LRT &amp; tol</span></span>`
+    : '';
+
   if (metricKey === 'lisa') {
     container.innerHTML = `<div class="legend-lisa-list">
       <span class="legend-dot"><i style="background:#FFB547"></i>HH</span>
@@ -70,17 +83,37 @@ export function renderMapLegend(container, metricKey, scale) {
       <span class="legend-dot"><i style="background:#5CC8D7"></i>LL</span>
       <span class="legend-dot"><i style="background:#A3AEC6"></i>LH</span>
       <span class="legend-dot"><i style="background:#1A2238"></i>NS</span>
+      ${transitHtml}
     </div>`;
     return;
   }
+
   const rampHtml = LAMP_RAMP.map((c) => `<i style="background:${c}"></i>`).join('');
-  const negHtml = scale?.hasNeg
-    ? `<span style="margin-left:6px;color:var(--cyan);">−</span><span class="legend-ramp">${NEG_RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`
+  if (!scale?.hasData) {
+    container.innerHTML = `<span class="legend-muted-wrap">
+        <span>Padam</span>
+        <span class="legend-ramp is-muted">${rampHtml}</span>
+        <span>Menyala</span>
+      </span>
+      <span class="legend-empty-tag">Belum ada data</span>
+      ${transitHtml}`;
+    return;
+  }
+
+  const unitSuffix = metricKey === 'harga' ? '/m²' : '';
+  const rangeText = `${formatScaleBound(scale.minPos, metricKey)} – ${formatScaleBound(scale.maxPos, metricKey)}${unitSuffix}`;
+  const negHtml = scale.hasNeg
+    ? `<span class="legend-neg-wrap" title="Rentang nilai negatif">
+        <span class="legend-neg-lbl">${fmtPct(scale.minNeg, 1, true)}</span>
+        <span class="legend-ramp">${NEG_RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
+      </span>`
     : '';
-  const statusText = scale?.hasData ? 'Padam → Menyala' : 'Data kosong';
-  container.innerHTML = scale?.hasData
-    ? `<span>Padam</span><span class="legend-ramp">${rampHtml}</span><span>Menyala</span>${negHtml}`
-    : `<span class="legend-dot"><i style="background:var(--bg-1);border:1px solid var(--line);"></i>${statusText}</span>`;
+  container.innerHTML = `${negHtml}
+    <span>Padam</span>
+    <span class="legend-ramp">${rampHtml}</span>
+    <span>Menyala</span>
+    <span class="legend-range">${rangeText}</span>
+    ${transitHtml}`;
 }
 
 function skylineFallbackHtml(namaKec) {
@@ -92,15 +125,20 @@ function skylineFallbackHtml(namaKec) {
   </div>`;
 }
 
-/** Ringkasan Jakarta saat belum ada kelurahan yang dipilih. */
-export function renderJakartaSummaryView(container, market, benchmarks, regionMetrics, onSelectKel, onOpenSources) {
+/** Ringkasan pasar makro saat belum ada kelurahan yang dipilih. */
+export function renderJakartaSummaryView(container, market, benchmarks, regionMetrics, onSelectKel, onOpenSources, onToggleDemo) {
   const ex = market.ringkasan_eksekutif;
   const hist = market.statistik_historis.jabodebek_banten_2022_2026;
   const dep = benchmarks.acuan_suku_bunga.deposito_lps;
+  const skema = market.skema_pembelian_konsumen_pct || { kpr: 70.05, tunai_bertahap: 20.6, tunai: 9.35 };
 
   const filled = regionMetrics.kelurahan.filter((k) => k.median_harga_m2_idr !== null && Number(k.median_harga_m2_idr) > 0);
   const top5 = filled.slice().sort((a, b) => b.median_harga_m2_idr - a.median_harga_m2_idr).slice(0, 5);
   const bot5 = filled.slice().sort((a, b) => a.median_harga_m2_idr - b.median_harga_m2_idr).slice(0, 5);
+
+  const subText = filled.length
+    ? `TW II 2026 · ${filled.length}/267 kelurahan terisi`
+    : 'TW II 2026 · Belum ada data per kelurahan';
 
   const rankBlock = filled.length
     ? `<div class="panel-sec">
@@ -124,64 +162,67 @@ export function renderJakartaSummaryView(container, market, benchmarks, regionMe
         </div>
       </div>`
     : `<div class="panel-sec">
-        <div class="sec-head"><span class="sec-label">Peringkat Kelurahan</span></div>
-        <div class="empty-block">
-          <span>Data belum tersedia</span>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-empty-sources">Sumber &amp; catatan</button>
+        <div class="sec-head"><span class="sec-label">Peringkat kelurahan</span><button type="button" class="link-inline" id="btn-empty-sources">Sumber &amp; catatan</button></div>
+        <p class="empty-hint">Pilih kelurahan di peta untuk melihat detail</p>
+        <div class="demo-optin-row">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-try-demo" title="Aktifkan data simulasi lokal berlabel DATA UJI untuk melihat peta choropleth &amp; LISA">Coba simulasi (DATA UJI)</button>
+        </div>
+        <div class="rank-skeleton" aria-hidden="true">
+          <div class="skeleton-row"><span class="skeleton-line w-60"></span><span class="skeleton-line w-20"></span></div>
+          <div class="skeleton-row"><span class="skeleton-line w-50"></span><span class="skeleton-line w-20"></span></div>
+          <div class="skeleton-row"><span class="skeleton-line w-60"></span><span class="skeleton-line w-20"></span></div>
+          <div class="skeleton-row"><span class="skeleton-line w-40"></span><span class="skeleton-line w-20"></span></div>
         </div>
       </div>`;
 
   container.innerHTML = `
     <div class="panel-sec">
-      <div class="sec-head"><span class="sec-label">DKI Jakarta · Makro</span><span class="mono" style="font-size:11px;color:var(--text-3);">TW II 2026</span></div>
-      <div class="kel-title" style="font-size:24px;">Ringkasan Jakarta</div>
-      <div class="kel-sub">267 kelurahan · Jabodebek-Banten</div>
+      <div class="sec-head"><span class="sec-label">Makro properti · BI &amp; LPS</span><span class="mono" style="font-size:11px;color:var(--text-3);">TW II 2026</span></div>
+      <div class="kel-title" style="font-size:24px;">Ringkasan pasar</div>
+      <div class="kel-sub">${subText}</div>
     </div>
     <div class="metric-grid-2">
-      <div class="metric-cell">
-        <span class="metric-label">IHPR Primer</span>
+      <div class="metric-cell" title="Indeks Harga Properti Residensial pasar primer (developer), basis 2018 = 100. Cakupan agregat Jabodebek-Banten (bukan transaksi sekunder DKI).">
+        <span class="metric-label">IHPR primer</span>
+        <span class="metric-scope">Jabodebek-Banten</span>
         <span class="metric-val is-lamp">${fmtNum(ex.ihpr_jabodebek_tw2_2026, 2)}</span>
         <span class="metric-delta is-pos">${fmtPct(ex.ihpr_jabodebek_yoy_pct, 2, true)} YoY</span>
+        <span class="metric-delta">CAGR 2022–26 ${fmtPct(hist.cagr_total_pct, 2, true)}/thn</span>
       </div>
-      <div class="metric-cell">
+      <div class="metric-cell" title="Rata-rata suku bunga KPR perbankan nasional TW II 2026. Pangsa KPR ${fmtPct(skema.kpr, 1)} dari total skema pembelian rumah primer; sisanya tunai bertahap ${fmtPct(skema.tunai_bertahap, 1)} dan tunai ${fmtPct(skema.tunai, 1)}.">
         <span class="metric-label">Bunga KPR BI</span>
+        <span class="metric-scope">Nasional</span>
         <span class="metric-val">${fmtPct(ex.suku_bunga_kpr_bi_pct, 2)}</span>
-        <span class="metric-delta">Pangsa ${fmtPct(ex.pangsa_kpr_pct, 1)}</span>
+        <span class="metric-delta">Pangsa KPR ${fmtPct(ex.pangsa_kpr_pct, 1)}</span>
       </div>
-      <div class="metric-cell">
-        <span class="metric-label">Penjualan Primer</span>
-        <span class="metric-val ${ex.penjualan_primer_yoy_pct < 0 ? 'is-cyan' : ''}">${fmtPct(ex.penjualan_primer_yoy_pct, 2, true)}</span>
-        <span class="metric-delta">CAGR ${fmtPct(hist.cagr_total_pct, 2, true)}/thn</span>
+      <div class="metric-cell" title="Pertumbuhan volume unit penjualan rumah primer pengembang survei BI di 18 kota sampel (YoY TW II 2026: ${fmtPct(ex.penjualan_primer_yoy_pct, 2, true)}; QoQ: ${fmtPct(ex.penjualan_primer_qtq_pct, 2, true)}).">
+        <span class="metric-label">Penjualan primer</span>
+        <span class="metric-scope">Nasional · 18 kota</span>
+        <span class="metric-val ${ex.penjualan_primer_yoy_pct < 0 ? 'is-cyan' : ''}">${fmtPct(ex.penjualan_primer_yoy_pct, 2, true)} YoY</span>
+        <span class="metric-delta">QoQ ${fmtPct(ex.penjualan_primer_qtq_pct, 2, true)}</span>
       </div>
-      <div class="metric-cell">
+      <div class="metric-cell" title="Tingkat bunga penjaminan LPS bank umum IDR (1 Des 2026 – 31 Jan 2027), dipotong PPh Final bunga deposito 20%.">
         <span class="metric-label">Deposito LPS</span>
+        <span class="metric-scope">Nasional</span>
         <span class="metric-val">${fmtPct(dep.nilai_pct, 2)}</span>
-        <span class="metric-delta">Net ${fmtPct(dep.nilai_bersih_pct, 2)}</span>
+        <span class="metric-delta">${fmtPct(dep.nilai_bersih_pct, 2)} setelah pajak</span>
       </div>
     </div>
     <div class="panel-sec">
-      <div class="sec-head"><span class="sec-label">IHPR 2022–2026</span><span class="mono" style="font-size:10px;color:var(--cyan);">— Nasional</span></div>
+      <div class="sec-head"><span class="sec-label">IHPR 2022–2026</span><span class="mono" style="font-size:10.5px;color:var(--text-3);">Hover titik</span></div>
       <div class="svg-chart" id="summary-ihpr-spark"></div>
     </div>
     ${rankBlock}`;
 
   const jab = market.seri_jabodebek_banten;
   const nasMap = new Map(market.seri_nasional.map((r) => [r.periode, r.total]));
-  renderSparklineSvg(
-    container.querySelector('#summary-ihpr-spark'),
-    jab.map((r) => r.total_idx),
-    {
-      labels: jab.map((r) => r.periode.slice(2)),
-      color: '#FFB547',
-      height: 54,
-      compareValues: jab.map((r) => nasMap.get(r.periode) ?? null),
-    }
-  );
+  renderIhprChartSvg(container.querySelector('#summary-ihpr-spark'), jab, nasMap);
 
   container.querySelectorAll('[data-pick-kel]').forEach((btn) => {
     btn.addEventListener('click', () => onSelectKel?.(btn.dataset.pickKel));
   });
   container.querySelector('#btn-empty-sources')?.addEventListener('click', () => onOpenSources?.());
+  container.querySelector('#btn-try-demo')?.addEventListener('click', () => onToggleDemo?.());
 }
 
 /** Detail kelurahan terpilih + foto ikonik WebP 16:9 / SVG fallback. */
@@ -313,7 +354,13 @@ export function renderCalcCosts(container, roiRes, inputs) {
   container.innerHTML = rows.map(([k, v]) => `<div class="cost-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
 }
 
-export function renderDataTabContent(market, regionMetrics, spatialAnalysis, spatialWeights) {
+function tierBadgeHtml(tier) {
+  const cls = tier === 'Tinggi' ? 'is-high' : tier === 'Sedang' ? 'is-mid' : '';
+  const ic = tier === 'Tinggi' ? 'checkCircle' : tier === 'Sedang' ? 'alertCircle' : 'minusCircle';
+  return `<span class="tier-tag ${cls}">${iconSvg(ic, 11)}<span>${tier}</span></span>`;
+}
+
+export function renderDataTabContent(market, benchmarks, regionMetrics, spatialAnalysis, spatialWeights, contextLines, mediaMeta) {
   const spatialSec = document.getElementById('data-spatial-sec');
   const tag = document.getElementById('data-status-tag');
   const nObs = spatialAnalysis?.nKelurahanTeramati || 0;
@@ -360,6 +407,7 @@ export function renderDataTabContent(market, regionMetrics, spatialAnalysis, spa
         <div class="empty-block">
           <span>Topologi siap: ${topo?.kelurahan_queen ?? 261} Queen + ${topo?.kelurahan_knn_fallback ?? 6} k-NN.</span>
           <span style="color:var(--text-3);">Muat CSV harga lokal untuk menghitung Moran's I &amp; LISA.</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-data-try-demo">Coba simulasi (DATA UJI)</button>
         </div>`;
     }
   }
@@ -367,12 +415,32 @@ export function renderDataTabContent(market, regionMetrics, spatialAnalysis, spa
   const tbody = document.getElementById('reliability-tbody');
   if (tbody) {
     tbody.innerHTML = [
-      `<tr><td>BI SHPR Jabodebek</td><td class="num">—</td><td class="num">${market.seri_jabodebek_banten.length} tw</td><td style="text-align:right;"><span class="tier-tag is-mid">Sedang</span></td></tr>`,
+      `<tr><td>BI SHPR Jabodebek</td><td class="num">—</td><td class="num">${market.seri_jabodebek_banten.length} tw</td><td style="text-align:right;">${tierBadgeHtml('Sedang')}</td></tr>`,
       ...regionMetrics.kota.map((w) => {
-        const cls = w.peringkat_keandalan === 'Tinggi' ? 'is-high' : w.peringkat_keandalan === 'Sedang' ? 'is-mid' : '';
-        return `<tr><td>${w.nama}</td><td class="num">${w.kelurahan_terisi}/${w.jumlah_kelurahan}</td><td class="num">${w.n_listing + w.n_sewa + w.n_njop}</td><td style="text-align:right;"><span class="tier-tag ${cls}">${w.peringkat_keandalan}</span></td></tr>`;
+        return `<tr><td>${w.nama}</td><td class="num">${w.kelurahan_terisi}/${w.jumlah_kelurahan}</td><td class="num">${w.n_listing + w.n_sewa + w.n_njop}</td><td style="text-align:right;">${tierBadgeHtml(w.peringkat_keandalan)}</td></tr>`;
       }),
     ].join('');
+  }
+
+  // Tabel sumber data lengkap (satu tempat utama, tidak diduplikasi di popover)
+  const srcTbody = document.getElementById('data-sources-tbody');
+  if (srcTbody) {
+    const tgl = market.metadata.tanggal_pengambilan;
+    const ctxMeta = contextLines?.metadata || {};
+    const bm = benchmarks;
+    const rows = [
+      ['BI SHPR', `${market.metadata.periode} · Nas & Jabodebek-Banten`, `${tgl} · Harga primer developer, bukan sekunder`],
+      ['wilayah_boundaries (MIT)', '2025 · 267 kel. DKI Jakarta', '2026-12-25 · Batas administratif, bukan kadastral BPN'],
+      ['geoBoundaries ADM2 (CC BY 3.0)', '2020 · Kep. Seribu & 5 kota', '2026-12-25 · Orientasi batas kota'],
+      ['OpenStreetMap (ODbL 1.0)', 'MRT/LRT & tol daratan DKI', `${ctxMeta.tanggal_pengambilan || tgl} · Disederhanakan untuk konteks visual`],
+      ['LPS Penjaminan', `Des 2026–Jan 2027 · Nasional (${fmtPct(bm.acuan_suku_bunga.deposito_lps.nilai_pct, 2)})`, `${bm.acuan_suku_bunga.deposito_lps.metadata.tanggal_pengambilan} · Batas atas penjaminan`],
+      ['Yahoo Finance', '5 thn · IHSG & Emas IDR/g', `${bm.metadata.tanggal_pengambilan} · Tanpa dividen / spread ritel`],
+      ['Wikimedia Commons', `Fase 1 · ${mediaMeta?.cakupan_fase_1 || '10 kelurahan'}`, `${mediaMeta?.tanggal_pengambilan || tgl} · Lisensi bebas terverifikasi`],
+    ];
+    srcTbody.innerHTML = rows.map(([nm, per, note]) => `<tr>
+      <td><strong style="color:var(--text-1);font-weight:500;">${nm}</strong><div style="font-size:10.5px;color:var(--text-3);">${per}</div></td>
+      <td style="font-size:10.5px;color:var(--text-2);">${note}</td>
+    </tr>`).join('');
   }
 
   renderBarListSvg(
@@ -385,28 +453,10 @@ export function renderDataTabContent(market, regionMetrics, spatialAnalysis, spa
   );
 }
 
-export function renderSourcesPopover(body, market, benchmarks, contextLines, mediaMeta, taxCfg) {
-  const tgl = market.metadata.tanggal_pengambilan;
-  const ctxMeta = contextLines?.metadata || {};
-  const bm = benchmarks;
-
+export function renderSourcesPopover(body, taxCfg, onJumpDataTab) {
   body.innerHTML = `
     <div class="popover-disclaimer">
       Hasil kalkulator adalah estimasi berdasarkan asumsi dan <strong>bukan nasihat keuangan</strong>. Indeks BI SHPR mengukur harga pasar <strong>primer</strong> (agregat Jabodebek-Banten), bukan transaksi sekunder per kelurahan.
-    </div>
-    <div>
-      <div class="popover-sec-title">Sumber Data</div>
-      <table class="compact-table">
-        <tbody>
-          <tr><td>Bank Indonesia SHPR</td><td class="num">${market.metadata.periode} · ${tgl}</td></tr>
-          <tr><td>cahyadsn/wilayah_boundaries (MIT)</td><td class="num">267 kel. · 2025</td></tr>
-          <tr><td>geoBoundaries IDN ADM2 (CC BY 3.0)</td><td class="num">6 kota · 2020</td></tr>
-          <tr><td>OpenStreetMap MRT/LRT &amp; tol (ODbL)</td><td class="num">${ctxMeta.status === 'tersedia' ? 'Aktif' : 'Kosong'} · ${ctxMeta.tanggal_pengambilan || tgl}</td></tr>
-          <tr><td>LPS Deposito Penjaminan</td><td class="num">${fmtPct(bm.acuan_suku_bunga.deposito_lps.nilai_pct, 2)} · ${bm.acuan_suku_bunga.deposito_lps.metadata.tanggal_pengambilan}</td></tr>
-          <tr><td>Yahoo Finance (IHSG &amp; Emas)</td><td class="num">5 thn · ${bm.metadata.tanggal_pengambilan}</td></tr>
-          <tr><td>Wikimedia Commons (WebP lokal)</td><td class="num">${mediaMeta?.cakupan_fase_1 || '—'}</td></tr>
-        </tbody>
-      </table>
     </div>
     <div>
       <div class="popover-sec-title">Pajak &amp; Biaya (tax.json · ${taxCfg.tanggal_pembaruan})</div>
@@ -414,8 +464,28 @@ export function renderSourcesPopover(body, market, benchmarks, contextLines, med
     </div>
     <div>
       <div class="popover-sec-title">Metodologi</div>
-      <p>IRR dihitung dari arus kas diskonto tahunan; ROI riil memakai persamaan Fisher; rentang P10/P50/P90 dari Monte Carlo 2.000 iterasi; autokorelasi spasial memakai Global Moran's I (999 permutasi) dan Local Moran's I / LISA (min. 8 kelurahan).</p>
-    </div>`;
+      <p>IRR dihitung dari arus kas diskonto tahunan; ROI riil memakai persamaan Fisher; rentang P10/P50/P90 dari Monte Carlo 2.000 iterasi (seed 2026); autokorelasi spasial memakai Global Moran's I (999 permutasi) dan Local Moran's I / LISA (min. 8 kelurahan).</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-full" id="btn-popover-to-data">Lihat tabel sumber lengkap di tab Data</button>`;
+  body.querySelector('#btn-popover-to-data')?.addEventListener('click', () => onJumpDataTab?.());
+}
+
+export function buildCalcSummaryText(inputs, roiRes, mcRes, assets, kelName) {
+  const p = mcRes.roiRiilTahunan;
+  const pt = mcRes.roiRiilTotal;
+  const dep = assets[0];
+  const rentNote = inputs.sewaBulanan > 0
+    ? `Sewa ${fmtRpFull(inputs.sewaBulanan)}/bln (vacancy ${fmtPct(inputs.vacancyPct, 0)})`
+    : 'Tidak disewakan (hanya kenaikan harga − biaya)';
+  return [
+    `Jakarta Property ROI Observatory — Ringkasan Estimasi`,
+    `Lokasi: ${kelName || inputs.kodeKel}`,
+    `Harga beli: ${fmtRpFull(inputs.hargaBeli)} | ${inputs.pakaiKpr ? `KPR DP ${fmtNum(inputs.dpPct, 0)}%, ${fmtNum(inputs.bungaKprPct, 2)}%, ${inputs.tenorKprTahun} thn` : 'Tunai'} | Periode: ${inputs.periodeTahun} thn`,
+    `Asumsi: ${rentNote} | Tumbuh harga ${fmtPct(inputs.pertumbuhanHargaPct, 2, true)}/thn | Inflasi ${fmtPct(inputs.inflasiPct, 1)}/thn`,
+    `Hasil (tahunan riil): P50 ${fmtPct(p.p50, 1, true)}/thn (P10 ${fmtPct(p.p10, 1, true)} s.d. P90 ${fmtPct(p.p90, 1, true)}/thn) | IRR ${roiRes.irrTahunanPct !== null ? fmtPct(roiRes.irrTahunanPct, 1, true) : '—'}/thn | Yield net ${fmtPct(roiRes.netYieldPct, 1)}/thn`,
+    `Perbandingan ${inputs.periodeTahun} thn (riil): Properti P50 ${fmtPct(pt.p50, 1, true)} vs Deposito ${fmtPct(dep.totalRiilPct, 1, true)} (setelah pajak)`,
+    `Catatan: Estimasi berbasis asumsi, bukan nasihat keuangan.`,
+  ].join('\n');
 }
 
 export function exportCalcCsv(inputs, roiRes, mcRes, assets) {

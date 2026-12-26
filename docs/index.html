@@ -12,10 +12,14 @@
   <meta property="og:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
   <meta property="og:url" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/" />
   <meta property="og:image" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/og-image.svg" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%2324304D' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/tokens.css?v=7" />
-  <link rel="stylesheet" href="css/base.css?v=7" />
-  <link rel="stylesheet" href="css/components.css?v=7" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Jakarta Property ROI Observatory" />
+  <meta name="twitter:description" content="Peta vektor 267 kelurahan DKI Jakarta, analisis spasial Moran/LISA, dan kalkulator ROI properti residensial." />
+  <meta name="twitter:image" content="https://muhamad-fadhli-alfarizi.github.io/mmm-roi-observatory/og-image.svg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B14' stroke='%232A3858' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23FFB547'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/tokens.css?v=10" />
+  <link rel="stylesheet" href="css/base.css?v=10" />
+  <link rel="stylesheet" href="css/components.css?v=10" />
 </head>
 <body>
   <a href="#side-panel" class="skip-link">Loncat ke panel data</a>
@@ -24,11 +28,12 @@
     <!-- ==================== TOP BAR (44px) ==================== -->
     <header class="topbar">
       <div class="wordmark-wrap">
-        <a href="#" class="wordmark" id="btn-home" aria-label="Jakarta ROI">
+        <a href="#" class="wordmark" id="btn-home" aria-label="Jakarta Property ROI Observatory">
           <span class="wordmark-dot" aria-hidden="true"></span>
           <span class="wordmark-text">Jakarta ROI</span>
         </a>
         <span class="dev-badge" id="dev-badge" hidden>DATA UJI</span>
+        <button type="button" class="dev-exit-btn" id="btn-exit-demo" hidden title="Kembali ke data asli kosong">Keluar</button>
       </div>
 
       <div class="search-shell">
@@ -72,13 +77,31 @@
             <button type="button" class="seg-btn" data-metric="roi">ROI</button>
             <button type="button" class="seg-btn" data-metric="lisa" id="btn-metric-lisa" hidden>LISA</button>
           </div>
+          <div class="onboard-pill" id="onboard-pill" role="status" hidden>
+            <span>Pilih kelurahan di peta atau cari di atas</span>
+            <button type="button" class="onboard-close" id="btn-onboard-close" aria-label="Tutup petunjuk">
+              <span data-icon="x" data-icon-size="12"></span>
+            </button>
+          </div>
+          <div class="city-bar" role="group" aria-label="Sorot kota administrasi">
+            <button type="button" class="city-chip" data-kota="jkt_pusat">Pusat</button>
+            <button type="button" class="city-chip" data-kota="jkt_utara">Utara</button>
+            <button type="button" class="city-chip" data-kota="jkt_barat">Barat</button>
+            <button type="button" class="city-chip" data-kota="jkt_selatan">Selatan</button>
+            <button type="button" class="city-chip" data-kota="jkt_timur">Timur</button>
+          </div>
         </div>
 
         <div class="map-dev-watermark" id="map-dev-watermark" hidden>DATA UJI</div>
 
+        <div class="map-scale-bar" id="map-scale-bar" aria-hidden="true"></div>
         <div class="map-ctrl-bl" id="map-legend"></div>
 
         <div class="map-ctrl-br">
+          <button type="button" class="map-btn is-active" id="btn-toggle-transit" aria-pressed="true" title="Tampilkan/sembunyikan jalur MRT/LRT &amp; tol (OSM ODbL)">
+            <span data-icon="route" data-icon-size="13"></span>
+            <span class="map-btn-label">Transit</span>
+          </button>
           <button type="button" class="map-btn" id="btn-kep-seribu" title="Kepulauan Seribu">
             <span>Kep. Seribu</span>
           </button>
@@ -110,7 +133,7 @@
         </nav>
 
         <div class="panel-scroll" id="panel-scroll">
-          <!-- Tab 1: Wilayah (Ringkasan Jakarta / Detail Kelurahan terpilih) -->
+          <!-- Tab 1: Wilayah (Ringkasan pasar / Detail Kelurahan terpilih) -->
           <div id="view-wilayah" class="panel-view" role="tabpanel" aria-labelledby="tab-wilayah">
             <div class="panel-sec" id="skeleton-init">
               <div class="skeleton-line h-photo" style="margin:-14px -16px 14px;width:calc(100% + 32px);"></div>
@@ -119,47 +142,85 @@
             </div>
           </div>
 
-          <!-- Tab 2: Kalkulator ROI (ringkasan sticky + input 2 kolom padat) -->
+          <!-- Tab 2: Kalkulator ROI (ringkasan sticky + input terformat + validasi inline) -->
           <div id="view-kalkulator" class="panel-view" role="tabpanel" aria-labelledby="tab-kalkulator" hidden>
             <div class="calc-summary">
-              <div class="calc-kpis" id="calc-kpis"></div>
-              <p class="calc-sentence" id="calc-sentence"></p>
-              <div class="svg-chart" id="calc-mc-chart"></div>
-              <div id="calc-warnings"></div>
+              <div id="calc-empty-state" class="calc-empty-box">
+                <span>Isi harga beli untuk menghitung</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-sample">Isi contoh</button>
+              </div>
+              <div id="calc-result-wrap" hidden>
+                <div class="calc-kpis" id="calc-kpis"></div>
+                <p class="calc-sentence" id="calc-sentence"></p>
+                <p class="calc-subline" id="calc-total-line"></p>
+                <p class="calc-rent-note" id="calc-rent-note" hidden>Hasil hanya dari kenaikan harga dikurangi biaya.</p>
+                <div class="svg-chart" id="calc-mc-chart"></div>
+                <div id="calc-warnings"></div>
+                <div class="calc-result-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-copy" title="Salin teks ringkasan hasil &amp; asumsi">
+                    <span data-icon="copy" data-icon-size="12"></span><span>Salin ringkasan</span>
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-csv" title="Unduh hasil estimasi ROI ke berkas CSV">
+                    <span data-icon="download" data-icon-size="12"></span><span>Unduh hasil CSV</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div class="panel-sec">
               <div class="sec-head">
                 <span class="sec-label">Properti &amp; Pembiayaan</span>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-csv">CSV</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-reset">Reset</button>
-                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-calc-reset">Reset</button>
               </div>
               <div class="form-grid">
                 <div class="field field-full">
-                  <label for="inp-kelurahan">Kelurahan</label>
-                  <select id="inp-kelurahan"></select>
+                  <label for="calc-kel-search">Kelurahan (cari dari 267 wilayah)</label>
+                  <div class="combobox-wrap">
+                    <input
+                      type="text"
+                      id="calc-kel-search"
+                      class="calc-kel-input"
+                      placeholder="Ketik nama kelurahan..."
+                      autocomplete="off"
+                      spellcheck="false"
+                      role="combobox"
+                      aria-expanded="false"
+                      aria-controls="calc-kel-listbox"
+                      aria-autocomplete="list"
+                    />
+                    <span class="combo-chev" data-icon="chevronDown" data-icon-size="13"></span>
+                    <ul id="calc-kel-listbox" class="search-listbox" role="listbox" aria-label="Pilih kelurahan kalkulator" hidden></ul>
+                    <input type="hidden" id="inp-kelurahan" value="31.71.06.1001" />
+                  </div>
                 </div>
+
                 <div class="field">
-                  <label for="inp-harga">Harga beli (Rp)</label>
-                  <input type="number" id="inp-harga" min="100000000" step="50000000" value="1500000000" />
+                  <label for="inp-harga">Harga beli</label>
+                  <div class="input-affix">
+                    <span class="affix-pre">Rp</span>
+                    <input type="text" id="inp-harga" inputmode="numeric" placeholder="1.500.000.000" data-fmt="idr" value="" />
+                  </div>
+                  <span class="field-err" id="err-harga" hidden></span>
                 </div>
                 <div class="field">
                   <label for="inp-jenis">Jenis</label>
-                  <select id="inp-jenis">
+                  <select id="inp-jenis" class="clean-select">
                     <option value="rumah" selected>Rumah</option>
                     <option value="apartemen">Apartemen</option>
                     <option value="tanah">Tanah</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="inp-luas">Luas (m²)</label>
-                  <input type="number" id="inp-luas" min="10" step="5" value="90" />
+                  <label for="inp-luas">Luas</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-luas" inputmode="numeric" data-fmt="int" value="90" />
+                    <span class="affix-suf">m²</span>
+                  </div>
+                  <span class="field-err" id="err-luas" hidden></span>
                 </div>
                 <div class="field">
                   <label for="inp-status-bphtb">BPHTB</label>
-                  <select id="inp-status-bphtb">
+                  <select id="inp-status-bphtb" class="clean-select">
                     <option value="pertama" selected>Pertama</option>
                     <option value="kedua">Ke-2 dst.</option>
                     <option value="waris">Waris</option>
@@ -167,77 +228,138 @@
                 </div>
                 <div class="field">
                   <label for="inp-skema">Skema</label>
-                  <select id="inp-skema">
+                  <select id="inp-skema" class="clean-select">
                     <option value="kpr" selected>KPR</option>
                     <option value="tunai">Tunai</option>
                   </select>
                 </div>
                 <div class="field" data-kpr-only>
-                  <label for="inp-dp">DP (%)</label>
-                  <input type="number" id="inp-dp" min="5" max="95" step="5" value="20" />
+                  <label for="inp-dp">DP</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-dp" inputmode="decimal" data-fmt="dec" value="20" />
+                    <span class="affix-suf">%</span>
+                  </div>
+                  <span class="field-err" id="err-dp" hidden></span>
                 </div>
                 <div class="field" data-kpr-only>
-                  <label for="inp-bunga">Bunga KPR (%)</label>
-                  <input type="number" id="inp-bunga" min="0" max="25" step="0.1" value="7.44" />
+                  <label for="inp-bunga">Bunga KPR</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-bunga" inputmode="decimal" data-fmt="dec" value="7,44" />
+                    <span class="affix-suf">%</span>
+                  </div>
+                  <span class="field-err" id="err-bunga" hidden></span>
                 </div>
                 <div class="field" data-kpr-only>
-                  <label for="inp-tenor">Tenor (thn)</label>
-                  <input type="number" id="inp-tenor" min="1" max="30" step="1" value="15" />
+                  <label for="inp-tenor">Tenor</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-tenor" inputmode="numeric" data-fmt="int" value="15" />
+                    <span class="affix-suf">thn</span>
+                  </div>
+                  <span class="field-err" id="err-tenor" hidden></span>
                 </div>
               </div>
             </div>
 
             <div class="panel-sec">
-              <div class="sec-head"><span class="sec-label">Sewa &amp; Asumsi</span></div>
+              <div class="sec-head">
+                <span class="sec-label">Sewa &amp; Asumsi</span>
+                <div class="seg seg-inline" role="group" aria-label="Disewakan">
+                  <button type="button" class="seg-btn" id="btn-rent-yes" data-rent="1" aria-pressed="false">Ya</button>
+                  <button type="button" class="seg-btn is-active" id="btn-rent-no" data-rent="0" aria-pressed="true">Tidak</button>
+                </div>
+              </div>
               <div class="form-grid">
-                <div class="field">
-                  <label for="inp-sewa">Sewa/bulan (Rp)</label>
-                  <input type="number" id="inp-sewa" min="0" step="500000" value="0" />
+                <div class="field" data-rent-only hidden>
+                  <label for="inp-sewa">Sewa/bulan</label>
+                  <div class="input-affix">
+                    <span class="affix-pre">Rp</span>
+                    <input type="text" id="inp-sewa" inputmode="numeric" data-fmt="idr" placeholder="5.000.000" value="0" />
+                  </div>
+                  <span class="field-err" id="err-sewa" hidden></span>
+                </div>
+                <div class="field" data-rent-only hidden>
+                  <label for="inp-vacancy">Vacancy</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-vacancy" inputmode="decimal" data-fmt="dec" value="10" />
+                    <span class="affix-suf">%</span>
+                  </div>
+                  <span class="field-err" id="err-vacancy" hidden></span>
                 </div>
                 <div class="field">
-                  <label for="inp-vacancy">Vacancy (%)</label>
-                  <input type="number" id="inp-vacancy" min="0" max="90" step="5" value="10" />
+                  <label for="inp-ipl">IPL/bulan</label>
+                  <div class="input-affix">
+                    <span class="affix-pre">Rp</span>
+                    <input type="text" id="inp-ipl" inputmode="numeric" data-fmt="idr" value="500.000" />
+                  </div>
+                  <span class="field-err" id="err-ipl" hidden></span>
                 </div>
                 <div class="field">
-                  <label for="inp-ipl">IPL/bulan (Rp)</label>
-                  <input type="number" id="inp-ipl" min="0" step="100000" value="500000" />
+                  <label for="inp-periode">Periode</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-periode" inputmode="numeric" data-fmt="int" value="10" />
+                    <span class="affix-suf">thn</span>
+                  </div>
+                  <span class="field-err" id="err-periode" hidden></span>
                 </div>
                 <div class="field">
-                  <label for="inp-periode">Periode (thn)</label>
-                  <input type="number" id="inp-periode" min="1" max="30" step="1" value="10" />
+                  <label for="inp-growth">Tumbuh harga</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-growth" inputmode="decimal" data-fmt="dec" value="1,34" />
+                    <span class="affix-suf">%</span>
+                  </div>
                 </div>
                 <div class="field">
-                  <label for="inp-growth">Tumbuh harga (%)</label>
-                  <input type="number" id="inp-growth" min="-15" max="30" step="0.1" value="1.34" />
-                </div>
-                <div class="field">
-                  <label for="inp-inflasi">Inflasi (%)</label>
-                  <input type="number" id="inp-inflasi" min="0" max="20" step="0.1" value="2.5" />
-                </div>
-                <div class="field">
-                  <label for="inp-rasio-njop">Rasio NJOP (%)</label>
-                  <input type="number" id="inp-rasio-njop" min="10" max="150" step="5" value="70" />
-                </div>
-                <div class="field">
-                  <label for="inp-komisi">Komisi jual (%)</label>
-                  <input type="number" id="inp-komisi" min="0" max="10" step="0.5" value="2.5" />
-                </div>
-                <div class="field field-full">
-                  <label for="inp-sd">Volatilitas Monte Carlo (±% SD)</label>
-                  <input type="number" id="inp-sd" min="0.5" max="10" step="0.5" value="2.5" />
+                  <label for="inp-inflasi">Inflasi</label>
+                  <div class="input-affix">
+                    <input type="text" id="inp-inflasi" inputmode="decimal" data-fmt="dec" value="2,5" />
+                    <span class="affix-suf">%</span>
+                  </div>
+                  <span class="field-err" id="err-inflasi" hidden></span>
                 </div>
               </div>
             </div>
+
+            <details class="cost-details">
+              <summary>Asumsi lanjutan (NJOP, komisi, volatilitas)</summary>
+              <div class="panel-sec" style="padding-top:4px;border-bottom:0;">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="inp-rasio-njop">Rasio NJOP</label>
+                    <div class="input-affix">
+                      <input type="text" id="inp-rasio-njop" inputmode="decimal" data-fmt="dec" value="70" />
+                      <span class="affix-suf">%</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="inp-komisi">Komisi jual</label>
+                    <div class="input-affix">
+                      <input type="text" id="inp-komisi" inputmode="decimal" data-fmt="dec" value="2,5" />
+                      <span class="affix-suf">%</span>
+                    </div>
+                  </div>
+                  <div class="field field-full">
+                    <label for="inp-sd">Volatilitas Monte Carlo (± SD/thn)</label>
+                    <div class="input-affix">
+                      <input type="text" id="inp-sd" inputmode="decimal" data-fmt="dec" value="2,5" />
+                      <span class="affix-suf">%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
 
             <div class="panel-sec">
               <div class="sec-head"><span class="sec-label">Perbandingan Aset (Riil/thn)</span></div>
-              <div class="svg-chart" id="calc-assets-chart" style="margin-bottom:10px;"></div>
-              <div class="form-grid">
-                <div class="field"><label for="bench-dep">Deposito (%)</label><input type="number" id="bench-dep" step="0.1" value="4.25" /></div>
-                <div class="field"><label for="bench-sbn">SBN 10Y (%)</label><input type="number" id="bench-sbn" step="0.1" value="6.75" /></div>
-                <div class="field"><label for="bench-emas">Emas (%)</label><input type="number" id="bench-emas" step="0.1" value="21.49" /></div>
-                <div class="field"><label for="bench-ihsg">IHSG (%)</label><input type="number" id="bench-ihsg" step="0.1" value="-4.79" /></div>
-              </div>
+              <div class="svg-chart" id="calc-assets-chart" style="margin-bottom:8px;"></div>
+              <details class="inline-details">
+                <summary>Ubah asumsi pembanding</summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <div class="field"><label for="bench-dep">Deposito (kotor)</label><div class="input-affix"><input type="text" id="bench-dep" inputmode="decimal" data-fmt="dec" value="4,25" /><span class="affix-suf">%</span></div></div>
+                  <div class="field"><label for="bench-sbn">SBN 10Y (kotor)</label><div class="input-affix"><input type="text" id="bench-sbn" inputmode="decimal" data-fmt="dec" value="6,75" /><span class="affix-suf">%</span></div></div>
+                  <div class="field"><label for="bench-emas">Emas (CAGR 5th)</label><div class="input-affix"><input type="text" id="bench-emas" inputmode="decimal" data-fmt="dec" value="21,49" /><span class="affix-suf">%</span></div></div>
+                  <div class="field"><label for="bench-ihsg">IHSG (CAGR 5th)</label><div class="input-affix"><input type="text" id="bench-ihsg" inputmode="decimal" data-fmt="dec" value="-4,79" /><span class="affix-suf">%</span></div></div>
+                </div>
+              </details>
             </div>
 
             <details class="cost-details">
@@ -246,20 +368,26 @@
             </details>
           </div>
 
-          <!-- Tab 3: Data (Kepercayaan, Impor CSV Lokal, Autokorelasi Spasial, 18 Kota BI) -->
+          <!-- Tab 3: Data (Sumber Data, Kepercayaan, Impor CSV Lokal, Spasial, 18 Kota BI) -->
           <div id="view-data" class="panel-view" role="tabpanel" aria-labelledby="tab-data" hidden>
+            <div class="panel-sec">
+              <div class="popover-disclaimer">
+                Indeks BI SHPR mengukur harga pasar <strong>primer</strong> (agregat Jabodebek-Banten). Harga listing bukan harga transaksi. Hasil kalkulator adalah estimasi berbasis asumsi dan <strong>bukan nasihat keuangan</strong>.
+              </div>
+            </div>
+
             <div class="panel-sec">
               <div class="sec-head">
                 <span class="sec-label">Sampel Lokal (CSV)</span>
-                <span class="tier-tag" id="data-status-tag">n = 0</span>
+                <span class="tier-tag" id="data-status-tag">0 / 267 kel.</span>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <input type="file" id="inp-upload-csv" accept=".csv,text/csv" hidden />
                 <button type="button" class="btn btn-lamp btn-sm" id="btn-upload-csv">
-                  <span data-icon="upload" data-icon-size="12"></span><span>Muat CSV</span>
+                  <span data-icon="upload" data-icon-size="12"></span><span>Impor CSV</span>
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-download-template">
-                  <span data-icon="download" data-icon-size="12"></span><span>Template</span>
+                  <span data-icon="download" data-icon-size="12"></span><span>Template CSV</span>
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-csv" hidden>
                   <span data-icon="rotateCcw" data-icon-size="12"></span><span>Reset</span>
@@ -281,12 +409,18 @@
             </div>
 
             <div class="panel-sec">
-              <div class="sec-head"><span class="sec-label">18 Kota BI SHPR (YoY)</span></div>
-              <div class="svg-chart" id="data-kota18-chart"></div>
+              <div class="sec-head"><span class="sec-label">Tabel Sumber Data</span></div>
+              <table class="compact-table">
+                <thead>
+                  <tr><th>Sumber · Periode &amp; cakupan</th><th>Akses &amp; keterbatasan</th></tr>
+                </thead>
+                <tbody id="data-sources-tbody"></tbody>
+              </table>
             </div>
 
             <div class="panel-sec">
-              <button type="button" class="btn btn-ghost btn-full" id="btn-open-sources-from-data">Buka Sumber &amp; catatan</button>
+              <div class="sec-head"><span class="sec-label">18 Kota BI SHPR (YoY)</span></div>
+              <div class="svg-chart" id="data-kota18-chart"></div>
             </div>
           </div>
         </div>
@@ -305,6 +439,6 @@
     <div class="popover-body" id="sources-popover-body"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -14,15 +14,15 @@ export function buildDevFixture(baseRegionMetrics, spatialWeights) {
 
   const landmarkIds = new Set([
     '31.71.01.1001', // Gambir
-    '31.71.06.1003', // Kebon Sirih
+    '31.71.06.1005', // Kebon Sirih
     '31.71.07.1001', // Gelora
     '31.72.05.1003', // Ancol
-    '31.72.01.1001', // Kamal Muara
-    '31.75.10.1006', // Ceger
+    '31.72.01.1002', // Kamal Muara
+    '31.75.10.1008', // Ceger
     '31.01.01.1001', // Pulau Panggang
     '31.71.06.1001', // Menteng
     '31.74.02.1002', // Karet Semanggi
-    '31.72.01.1003', // Pluit
+    '31.72.01.1005', // Pluit
   ]);
 
   const kelurahan = baseRegionMetrics.kelurahan.map((k) => {

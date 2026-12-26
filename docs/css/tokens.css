@@ -27,10 +27,10 @@
   --bg-2: #141D33;
   --line: #24304D;
 
-  /* Teks (kontras >= 4,5:1 terhadap --bg-0 / --bg-1) */
+  /* Teks (kontras >= 4,5:1 terhadap --bg-0 / --bg-1 / --bg-2) */
   --text-1: #EAEEF6;
   --text-2: #A3AEC6;
-  --text-3: #7683A0;
+  --text-3: #7E8CA8;
 
   /* Dua aksen fungsional + error */
   --lamp: #FFB547;

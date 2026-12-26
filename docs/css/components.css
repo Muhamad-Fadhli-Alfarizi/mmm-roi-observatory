@@ -289,9 +289,9 @@
   left: 12px;
   z-index: 20;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
-  flex-wrap: wrap;
 }
 
 .map-ctrl-bl {
@@ -1234,6 +1234,606 @@
 .mc-stats-row span:nth-child(1) { color: var(--cyan); text-align: left; }
 .mc-stats-row span:nth-child(2) { color: var(--lamp); text-align: center; }
 .mc-stats-row span:nth-child(3) { color: var(--lamp-hot); text-align: right; }
+
+/* ==========================================================================
+   P1–P4 REFINEMENTS (Legend, Onboarding, IHPR Hover, Affix, Validation, A11y)
+   ========================================================================== */
+
+/* P1: Legend dimmed / range / transit swatch */
+.legend-muted-wrap,
+.legend-neg-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-ramp.is-muted {
+  opacity: 0.36;
+}
+
+.legend-empty-tag {
+  color: var(--text-3);
+  font-size: 10.5px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+
+.legend-range {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  font-size: 10.5px;
+}
+
+.legend-neg-lbl {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  font-size: 10.5px;
+}
+
+.legend-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+  margin: 0 2px;
+}
+
+.legend-dot i.legend-transit-line {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 1.5px dashed rgba(196, 206, 226, 0.72);
+}
+
+.map-tooltip-val.is-muted,
+.search-opt-val.is-muted {
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+/* P4.1: Onboarding dismissible pill */
+.onboard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: rgba(13, 20, 36, 0.94);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+
+.onboard-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.onboard-close:hover {
+  background: var(--bg-2);
+  color: var(--text-1);
+}
+
+/* P2: Metric scope tag, inline link, empty hint & subtle rank skeleton */
+.metric-scope {
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.link-inline {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: var(--fs-11);
+  color: var(--lamp);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-inline:hover {
+  color: var(--lamp-hot);
+}
+
+.empty-hint {
+  font-size: var(--fs-12);
+  color: var(--text-2);
+  margin-bottom: 10px;
+}
+
+.rank-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.skeleton-line.w-50 { width: 50%; }
+.skeleton-line.w-20 { width: 20%; }
+
+/* P2.3: Interactive IHPR chart legend & hover tooltip */
+.ihpr-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+
+.ihpr-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ihpr-swatch-jab {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  background: var(--lamp);
+}
+
+.ihpr-swatch-nas {
+  display: inline-block;
+  width: 12px;
+  height: 0;
+  border-top: 1.5px dashed var(--cyan);
+}
+
+.ihpr-diff-tag {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.chart-hover-wrap {
+  position: relative;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 15;
+  width: 142px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: rgba(7, 11, 20, 0.96);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+  font-size: 10.5px;
+}
+
+.ct-head {
+  font-family: var(--font-mono);
+  color: var(--text-1);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.ct-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.ct-row strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.chart-caption {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+/* P3: Empty calculator, subline, rent note, MC legend, affix inputs, selects, combobox */
+.calc-empty-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-ctrl);
+  border: 1px dashed var(--line);
+  background: var(--bg-0);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+
+.calc-subline {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.calc-rent-note {
+  font-size: 11px;
+  color: var(--lamp-hot);
+  padding: 4px 8px;
+  border-left: 2px solid var(--lamp);
+  background: var(--lamp-soft);
+  border-radius: 0 4px 4px 0;
+}
+
+.calc-result-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mc-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.mc-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mc-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 3px;
+  border-radius: 1px;
+}
+
+.mc-legend i.mc-dash-zero {
+  width: 10px;
+  height: 0;
+  border-top: 1.5px dashed rgba(234, 238, 246, 0.7);
+}
+
+.mc-legend i.mc-dash-dep {
+  width: 10px;
+  height: 0;
+  border-top: 1.5px dashed var(--text-2);
+}
+
+.mc-nsim {
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+.seg-inline .seg-btn {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.input-affix {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--bg-0);
+  transition: border-color var(--dur-hover) var(--ease-city);
+}
+
+.input-affix:focus-within {
+  border-color: var(--lamp);
+}
+
+.input-affix:has(input[aria-invalid="true"]) {
+  border-color: var(--error);
+}
+
+.input-affix input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 6px;
+}
+
+.input-affix input:focus-visible {
+  outline: none;
+}
+
+.affix-pre,
+.affix-suf {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  padding: 0 7px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.affix-pre {
+  border-right: 1px solid var(--line);
+}
+
+.affix-suf {
+  border-left: 1px solid var(--line);
+}
+
+.field-err {
+  font-size: 10.5px;
+  color: var(--error);
+  line-height: 1.25;
+}
+
+.field select.clean-select {
+  width: 100%;
+  color-scheme: dark;
+  padding: 0 8px;
+}
+
+.combobox-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.combo-chev {
+  position: absolute;
+  right: 8px;
+  color: var(--text-3);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.calc-kel-input {
+  width: 100%;
+  padding-right: 26px !important;
+  font-family: var(--font-sans) !important;
+}
+
+.combobox-wrap .search-listbox {
+  max-height: 210px;
+}
+
+/* P4.3: Tier tag with inline icon */
+.tier-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* P4.4: Target sentuh >= 44px di mobile */
+@media (max-width: 1023px) {
+  .onboard-pill {
+    display: none;
+  }
+
+  .legend-range,
+  .legend-sep,
+  .legend-empty-tag {
+    display: none;
+  }
+
+  .map-ctrl-bl {
+    max-width: calc(100vw - 216px);
+  }
+
+  .panel-tab {
+    min-height: 44px;
+  }
+
+  .sheet-handle {
+    min-height: 24px;
+    padding: 8px 0;
+  }
+
+  .topbar-btn,
+  .map-btn {
+    min-height: 36px;
+  }
+}
+
+/* M5 & U1-U3: Scale bar, Exit DATA UJI, demo button, inline details, mobile touch targets */
+.dev-exit-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--bg-1);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.dev-exit-btn:hover {
+  border-color: var(--lamp);
+  color: var(--text-1);
+}
+
+.demo-optin-row {
+  margin-bottom: 10px;
+}
+
+.map-scale-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 48px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.scale-line {
+  display: inline-block;
+  height: 5px;
+  border: 1px solid rgba(234, 238, 246, 0.55);
+  border-top: 0;
+}
+
+.scale-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-2);
+  text-shadow: 0 1px 2px rgba(7, 11, 20, 0.9);
+}
+
+.inline-details {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+
+.inline-details summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.inline-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.inline-details summary::after {
+  content: '+';
+  font-family: var(--font-mono);
+  color: var(--text-3);
+}
+
+.inline-details[open] summary::after {
+  content: '−';
+}
+
+/* Opsi A: Bar chip 5 kota administrasi tanpa teks menempel di peta */
+.city-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+
+.city-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: rgba(13, 20, 36, 0.88);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: border-color var(--dur-hover) var(--ease-city),
+              color var(--dur-hover) var(--ease-city),
+              background-color var(--dur-hover) var(--ease-city);
+}
+
+.city-chip:hover {
+  border-color: var(--text-2);
+  color: var(--text-1);
+  background: var(--bg-2);
+}
+
+.city-chip.is-active {
+  border-color: var(--lamp);
+  color: var(--lamp);
+  background: var(--lamp-soft);
+}
+
+@media (max-width: 1023px) {
+  .city-bar {
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .city-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .city-chip {
+    height: 28px;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+
+  .map-ctrl-tl .seg {
+    max-width: calc(100vw - 92px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .map-ctrl-tl .seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .map-ctrl-tl .seg-btn {
+    height: 34px;
+    padding: 0 9px;
+    flex-shrink: 0;
+  }
+
+  .map-btn {
+    min-height: 38px;
+  }
+
+  .map-scale-bar {
+    left: 8px;
+    bottom: 52px;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-ctrl-bl {
+    font-size: 10px;
+    max-width: calc(100vw - 178px);
+    padding: 4px 6px;
+  }
+
+  .map-ctrl-bl .legend-ramp {
+    width: 56px;
+  }
+
+  .map-ctrl-bl .legend-neg-wrap,
+  .map-ctrl-bl .legend-dot {
+    display: none;
+  }
+}
 
 @media (max-width: 640px) {
   .wordmark-text {

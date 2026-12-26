@@ -65,56 +65,244 @@ export function renderSparklineSvg(container, values, { labels = [], color = '#F
     </svg>`;
 }
 
-/** Histogram Monte Carlo P10/P50/P90 compact SVG untuk panel 400px (bebas tumpang tindih). */
-export function renderMonteCarloSvg(container, mcResult) {
-  if (!container || !mcResult?.histogram?.length) return;
+/** Grafik IHPR 2022–2026 interaktif: 2 garis berlabel, sumbu Y bertick, basis 2018=100, hover tooltip. */
+export function renderIhprChartSvg(container, jabRows, nasMap) {
+  if (!container || !Array.isArray(jabRows) || jabRows.length < 2) {
+    if (container) container.innerHTML = '';
+    return;
+  }
+  const ptsData = jabRows.map((r) => {
+    const jab = Number(r.total_idx);
+    const nas = nasMap.get(r.periode) !== undefined ? Number(nasMap.get(r.periode)) : null;
+    return { periode: r.periode, short: r.periode.slice(2), jab, nas, diff: nas !== null ? jab - nas : null };
+  });
+  const vals = ptsData.flatMap((d) => (d.nas !== null ? [d.jab, d.nas] : [d.jab]));
+  const minRaw = Math.min(...vals);
+  const maxRaw = Math.max(...vals);
+  const minY = Math.floor(minRaw) - 0.2;
+  const maxY = Math.ceil(maxRaw) + 0.2;
+  const spanY = Math.max(maxY - minY, 1);
+
+  const w = 368;
+  const h = 118;
+  const padL = 30;
+  const padR = 8;
+  const padT = 10;
+  const padB = 22;
+  const drawW = w - padL - padR;
+  const drawH = h - padT - padB;
+
+  const xFor = (i) => padL + (i / (ptsData.length - 1)) * drawW;
+  const yFor = (v) => padT + (1 - (v - minY) / spanY) * drawH;
+
+  const tickVals = [Math.floor(minRaw), Math.round((minRaw + maxRaw) / 2), Math.ceil(maxRaw)];
+  const uniqueTicks = [...new Set(tickVals)];
+
+  const gridHtml = uniqueTicks
+    .map((tv) => {
+      const y = yFor(tv);
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="#24304D" stroke-width="0.8" stroke-dasharray="2 3"/>
+        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#7E8CA8" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${tv}</text>`;
+    })
+    .join('');
+
+  const jabPath = ptsData.map((d, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(d.jab).toFixed(1)}`).join(' ');
+  const nasPts = ptsData.map((d, i) => (d.nas !== null ? [xFor(i), yFor(d.nas)] : null)).filter(Boolean);
+  const nasPath = nasPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const last = ptsData[ptsData.length - 1];
+  const lastDiffTxt = last.diff !== null ? `${last.diff >= 0 ? '+' : '−'}${fmtId(Math.abs(last.diff), 2)} poin` : '—';
+
+  container.innerHTML = `
+    <div class="ihpr-legend">
+      <span class="ihpr-leg-item"><i class="ihpr-swatch-jab"></i>Jabodebek-Banten</span>
+      <span class="ihpr-leg-item"><i class="ihpr-swatch-nas"></i>Nasional</span>
+      <span class="ihpr-diff-tag">Δ terkini ${lastDiffTxt}</span>
+    </div>
+    <div class="chart-hover-wrap" id="ihpr-hover-wrap">
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik IHPR 2022–2026 Jabodebek-Banten dibanding Nasional, basis 2018=100">
+        ${gridHtml}
+        <path d="${nasPath}" fill="none" stroke="#5CC8D7" stroke-width="1.35" stroke-dasharray="4 3" opacity="0.9"/>
+        <path d="${jabPath}" fill="none" stroke="#FFB547" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.jab).toFixed(1)}" r="2.8" fill="#FFB547"/>
+        ${last.nas !== null ? `<circle cx="${xFor(ptsData.length - 1).toFixed(1)}" cy="${yFor(last.nas).toFixed(1)}" r="2.4" fill="#5CC8D7"/>` : ''}
+        <line id="ihpr-guide" x1="0" y1="${padT}" x2="0" y2="${padT + drawH}" stroke="#7E8CA8" stroke-width="0.9" stroke-dasharray="2 2" opacity="0"/>
+        <circle id="ihpr-dot-jab" cx="0" cy="0" r="3.4" fill="#FFB547" stroke="#0D1424" stroke-width="1.2" opacity="0"/>
+        <circle id="ihpr-dot-nas" cx="0" cy="0" r="3.0" fill="#5CC8D7" stroke="#0D1424" stroke-width="1.2" opacity="0"/>
+        <text x="${padL}" y="${h - 4}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[0].short)}</text>
+        <text x="${(padL + drawW / 2).toFixed(1)}" y="${h - 4}" fill="#7E8CA8" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5">${esc(ptsData[Math.floor(ptsData.length / 2)].short)}</text>
+        <text x="${w - padR}" y="${h - 4}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="9.5">${esc(last.short)}</text>
+        <rect id="ihpr-hit" x="${padL}" y="${padT}" width="${drawW}" height="${drawH}" fill="transparent" style="cursor:crosshair;"/>
+      </svg>
+      <div class="chart-tooltip" id="ihpr-tooltip" hidden></div>
+    </div>
+    <div class="chart-caption">Indeks basis 2018 = 100 · Selisih Jabodebek − Nasional (${ptsData.length} triwulan)</div>`;
+
+  const wrap = container.querySelector('#ihpr-hover-wrap');
+  const hit = container.querySelector('#ihpr-hit');
+  const guide = container.querySelector('#ihpr-guide');
+  const dJab = container.querySelector('#ihpr-dot-jab');
+  const dNas = container.querySelector('#ihpr-dot-nas');
+  const tip = container.querySelector('#ihpr-tooltip');
+  if (!wrap || !hit || !tip) return;
+
+  const hide = () => {
+    guide.setAttribute('opacity', '0');
+    dJab.setAttribute('opacity', '0');
+    dNas.setAttribute('opacity', '0');
+    tip.hidden = true;
+  };
+
+  hit.addEventListener('pointermove', (e) => {
+    const rect = hit.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const idx = Math.round(frac * (ptsData.length - 1));
+    const d = ptsData[idx];
+    const gx = xFor(idx);
+    guide.setAttribute('x1', gx.toFixed(1));
+    guide.setAttribute('x2', gx.toFixed(1));
+    guide.setAttribute('opacity', '0.75');
+    dJab.setAttribute('cx', gx.toFixed(1));
+    dJab.setAttribute('cy', yFor(d.jab).toFixed(1));
+    dJab.setAttribute('opacity', '1');
+    if (d.nas !== null) {
+      dNas.setAttribute('cx', gx.toFixed(1));
+      dNas.setAttribute('cy', yFor(d.nas).toFixed(1));
+      dNas.setAttribute('opacity', '1');
+    } else {
+      dNas.setAttribute('opacity', '0');
+    }
+    const deltaStr = d.diff !== null ? `${d.diff >= 0 ? '+' : '−'}${fmtId(Math.abs(d.diff), 2)}` : '—';
+    tip.innerHTML = `<div class="ct-head">${esc(d.periode)}</div>
+      <div class="ct-row"><span style="color:#FFB547;">Jabodebek</span><strong>${fmtId(d.jab, 2)}</strong></div>
+      ${d.nas !== null ? `<div class="ct-row"><span style="color:#5CC8D7;">Nasional</span><strong>${fmtId(d.nas, 2)}</strong></div><div class="ct-row"><span>Δ (Jab − Nas)</span><strong>${deltaStr}</strong></div>` : ''}`;
+    tip.hidden = false;
+    const wRect = wrap.getBoundingClientRect();
+    const localX = e.clientX - wRect.left;
+    const tipLeft = localX > wRect.width * 0.55 ? Math.max(4, localX - 148) : Math.min(wRect.width - 146, localX + 12);
+    tip.style.left = `${tipLeft}px`;
+    tip.style.top = '4px';
+  });
+  hit.addEventListener('pointerleave', hide);
+}
+
+/** Histogram Monte Carlo P10/P50/P90 + sumbu X (%) + garis 0% impas + deposito + legenda. */
+export function renderMonteCarloSvg(container, mcResult, { depositoRiilPct = null } = {}) {
+  if (!container || !mcResult?.histogram?.length) {
+    if (container) container.innerHTML = '';
+    return;
+  }
   const rawBins = mcResult.histogram;
   const { p10, p50, p90 } = mcResult.roiRiilTahunan;
 
-  // Pangkas bin ekor kosong/tipis di tepi luar (<0,5%) agar distribusi mengisi lebar penuh secara proporsional
+  // Pangkas bin ekor tipis (<0,5%) agar distribusi mengisi lebar penuh, sambil menjaga 0% / deposito bila dekat
   let first = 0;
   let last = rawBins.length - 1;
   while (first < rawBins.length - 1 && (rawBins[first].pct || 0) < 0.5 && rawBins[first].end < p10) first += 1;
   while (last > first && (rawBins[last].pct || 0) < 0.5 && rawBins[last].start > p90) last -= 1;
   const bins = rawBins.slice(Math.max(0, first - 1), Math.min(rawBins.length, last + 2));
 
+  let minX = Math.min(bins[0].start, p10);
+  let maxX = Math.max(bins[bins.length - 1].end, p90);
+  // Sertakan garis 0% impas dan deposito bila masih dalam rentang wajar (±12 pp dari tepi distribusi)
+  if (0 >= minX - 8 && 0 <= maxX + 8) {
+    minX = Math.min(minX, 0);
+    maxX = Math.max(maxX, 0);
+  }
+  if (depositoRiilPct !== null && Number.isFinite(depositoRiilPct) && depositoRiilPct >= minX - 8 && depositoRiilPct <= maxX + 8) {
+    minX = Math.min(minX, depositoRiilPct);
+    maxX = Math.max(maxX, depositoRiilPct);
+  }
+  const padDomain = Math.max((maxX - minX) * 0.04, 0.5);
+  minX -= padDomain;
+  maxX += padDomain;
+  const spanX = Math.max(maxX - minX, 0.5);
+
   const w = 368;
-  const h = 68;
-  const chartH = h - 8;
+  const padL = 6;
+  const padR = 6;
+  const padT = 18;
+  const chartH = 54;
+  const axisY = padT + chartH;
+  const h = axisY + 18;
+  const drawW = w - padL - padR;
   const maxPct = Math.max(...bins.map((b) => b.pct), 1);
-  const bw = w / bins.length;
-  const minX = bins[0].start;
-  const maxX = bins[bins.length - 1].end;
-  const spanX = Math.max(maxX - minX, 0.1);
-  const xFor = (v) => Math.max(1.5, Math.min(w - 1.5, ((v - minX) / spanX) * w));
+  const xFor = (v) => padL + Math.max(0, Math.min(1, (v - minX) / spanX)) * drawW;
 
   const bars = bins
-    .map((b, i) => {
+    .map((b) => {
+      const x1 = xFor(b.start);
+      const x2 = xFor(b.end);
+      const bw = Math.max(1.5, x2 - x1 - 1.4);
       const bh = Math.max(1.5, (b.pct / maxPct) * chartH);
-      const y = chartH - bh + 4;
+      const y = axisY - bh;
       const fill = b.mid < p10 ? '#5CC8D7' : b.mid > p90 ? '#FFE2A8' : '#FFB547';
       const op = b.mid < p10 ? 0.55 : b.mid > p90 ? 0.72 : 0.80;
-      return `<rect x="${(i * bw + 0.8).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" fill-opacity="${op}" rx="1"/>`;
+      return `<rect x="${(x1 + 0.7).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" fill-opacity="${op}" rx="1"/>`;
     })
     .join('');
 
-  const lineMark = (val, color) => {
-    const x = xFor(val);
-    return `<line x1="${x.toFixed(1)}" y1="2" x2="${x.toFixed(1)}" y2="${chartH + 5}" stroke="${color}" stroke-width="1.5"/>`;
-  };
+  // Garis acuan 0% (impas) & deposito riil
+  const refZero = minX <= 0 && maxX >= 0
+    ? `<line x1="${xFor(0).toFixed(1)}" y1="${padT - 2}" x2="${xFor(0).toFixed(1)}" y2="${axisY + 2}" stroke="#EAEEF6" stroke-width="1" stroke-dasharray="2 2" opacity="0.55"/>`
+    : '';
+  const hasDep = depositoRiilPct !== null && Number.isFinite(depositoRiilPct) && depositoRiilPct >= minX && depositoRiilPct <= maxX;
+  const refDep = hasDep
+    ? `<line x1="${xFor(depositoRiilPct).toFixed(1)}" y1="${padT - 2}" x2="${xFor(depositoRiilPct).toFixed(1)}" y2="${axisY + 2}" stroke="#A3AEC6" stroke-width="1.2" stroke-dasharray="4 2"/>`
+    : '';
 
+  // Penanda P10 / P50 / P90 sejajar di x nilainya + cegah tabrakan horizontal minimum 58px
+  const markers = [
+    { key: 'P10', val: p10, color: '#5CC8D7', x: xFor(p10) },
+    { key: 'P50', val: p50, color: '#FFB547', x: xFor(p50) },
+    { key: 'P90', val: p90, color: '#FFE2A8', x: xFor(p90) },
+  ];
+  const minGap = 62;
+  const labelXs = markers.map((m) => Math.max(28, Math.min(w - 28, m.x)));
+  if (labelXs[1] - labelXs[0] < minGap) labelXs[0] = Math.max(28, labelXs[1] - minGap);
+  if (labelXs[2] - labelXs[1] < minGap) labelXs[2] = Math.min(w - 28, labelXs[1] + minGap);
+  if (labelXs[2] - labelXs[1] < minGap) labelXs[1] = Math.max(labelXs[0] + minGap, labelXs[2] - minGap);
+
+  const markerHtml = markers
+    .map((m, i) => {
+      const lx = labelXs[i];
+      const lblTxt = `${m.key} ${m.val < 0 ? '−' : ''}${fmtId(Math.abs(m.val), 1)}%`;
+      const leader = Math.abs(lx - m.x) > 3
+        ? `<line x1="${m.x.toFixed(1)}" y1="${padT - 1}" x2="${lx.toFixed(1)}" y2="${padT - 5}" stroke="${m.color}" stroke-width="0.9" opacity="0.7"/>`
+        : '';
+      return `<line x1="${m.x.toFixed(1)}" y1="${padT - 1}" x2="${m.x.toFixed(1)}" y2="${axisY + 2}" stroke="${m.color}" stroke-width="1.5"/>
+        ${leader}
+        <text x="${lx.toFixed(1)}" y="${padT - 7}" fill="${m.color}" font-family="Geist Mono, monospace" font-size="9.2" font-weight="600" text-anchor="middle">${lblTxt}</text>`;
+    })
+    .join('');
+
+  // Sumbu X dengan 4 tick %
+  const xTicks = [0, 0.33, 0.67, 1].map((t) => {
+    const v = minX + t * spanX;
+    const tx = padL + t * drawW;
+    const anchor = t === 0 ? 'start' : t === 1 ? 'end' : 'middle';
+    const txt = `${v < 0 ? '−' : ''}${fmtId(Math.abs(v), 0)}%`;
+    return `<line x1="${tx.toFixed(1)}" y1="${axisY}" x2="${tx.toFixed(1)}" y2="${axisY + 3}" stroke="#24304D" stroke-width="1"/>
+      <text x="${tx.toFixed(1)}" y="${h - 2}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9" text-anchor="${anchor}">${txt}</text>`;
+  }).join('');
+
+  const nSim = Number(mcResult.iterations || 2000).toLocaleString('id-ID');
   container.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribusi Monte Carlo ROI riil tahunan: P10 ${fmtId(p10)}%, P50 ${fmtId(p50)}%, P90 ${fmtId(p90)}%">
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Distribusi Monte Carlo ${nSim} simulasi: P10 ${fmtId(p10)}%, P50 ${fmtId(p50)}%, P90 ${fmtId(p90)}%">
+      <title>${nSim} simulasi Monte Carlo (seed ${mcResult.seed || 2026}) — ROI riil tahunan (%/thn)</title>
       ${bars}
-      <line x1="0" y1="${chartH + 4}" x2="${w}" y2="${chartH + 4}" stroke="#24304D" stroke-width="1"/>
-      ${lineMark(p10, '#5CC8D7')}
-      ${lineMark(p50, '#FFB547')}
-      ${lineMark(p90, '#FFE2A8')}
+      <line x1="${padL}" y1="${axisY}" x2="${w - padR}" y2="${axisY}" stroke="#24304D" stroke-width="1"/>
+      ${refZero}
+      ${refDep}
+      ${markerHtml}
+      ${xTicks}
     </svg>
-    <div class="mc-stats-row">
-      <span>P10 ${fmtId(p10)}%</span>
-      <span>P50 ${fmtId(p50)}%</span>
-      <span>P90 ${fmtId(p90)}%</span>
+    <div class="mc-legend" title="${nSim} simulasi deterministik (seed ${mcResult.seed || 2026})">
+      <span><i style="background:#5CC8D7;"></i>P10</span>
+      <span><i style="background:#FFB547;"></i>P50</span>
+      <span><i style="background:#FFE2A8;"></i>P90</span>
+      <span><i class="mc-dash-zero"></i>0% impas</span>
+      ${hasDep ? `<span><i class="mc-dash-dep"></i>Deposito</span>` : ''}
+      <span class="mc-nsim">${nSim} sim.</span>
     </div>`;
 }
 
