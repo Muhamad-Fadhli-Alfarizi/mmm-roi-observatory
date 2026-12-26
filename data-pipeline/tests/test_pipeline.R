@@ -144,3 +144,23 @@ test_that("demographics_jakarta.json memuat 6 kota resmi DKI (Kepmendagri 2025, 
   expect_gt(as.numeric(dm$dki_total$penduduk), 10000000)
   expect_gt(as.numeric(dm$dki_total$luas_km2), 600)
 })
+
+test_that("amenities_jakarta.json memuat 267 kelurahan & fasilitas RS/Mal/Kampus/Sekolah (ODbL)", {
+  p <- file.path(data_dir, "amenities_jakarta.json")
+  expect_true(file.exists(p))
+  expect_true(file.size(p) < 45 * 1024)
+
+  am <- jsonlite::fromJSON(p, simplifyVector = FALSE)
+  expect_true(grepl("ODbL", am$metadata$lisensi, ignore.case = TRUE))
+  expect_equal(length(am$kelurahan), 267)
+  expect_gte(am$metadata$rincian_fasilitas$hospital, 100)
+  expect_gte(am$metadata$rincian_fasilitas$mall, 50)
+  expect_gte(am$metadata$rincian_fasilitas$university, 50)
+  expect_gte(am$metadata$rincian_fasilitas$school, 1000)
+
+  gambir <- am$kelurahan[["31.71.01.1001"]]
+  expect_false(is.null(gambir$rs))
+  expect_false(is.null(gambir$ml))
+  expect_gte(as.integer(gambir$s), 50)
+  expect_null(am$kelurahan[["31.01.01.1001"]]$s)
+})

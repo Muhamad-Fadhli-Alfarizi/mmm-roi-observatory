@@ -465,6 +465,12 @@ export function renderBuyVsRentSvg(container, bvr) {
   const winText = bvr.selisihAkhirIdr >= 0
     ? `Beli unggul ${fmtM(bvr.selisihAkhirIdr)} di thn ke-${rows.length}${bvr.tahunBeliMenang ? ` (sejak thn ${bvr.tahunBeliMenang})` : ''}.`
     : `Sewa+investasi unggul ${fmtM(Math.abs(bvr.selisihAkhirIdr))} di thn ke-${rows.length}.`;
+  const tippingLine = bvr.tahunBeliMenang !== null
+    ? `Tipping Point: Beli mengalahkan Sewa mulai <strong>Tahun ke-${bvr.tahunBeliMenang}</strong>.`
+    : `Selama <strong>${rows.length} thn</strong>, menyewa + investasi masih lebih hemat.`;
+  const breakevenLine = bvr.sewaBulananImpasIdr !== null
+    ? `Batas sewa impas: jika sewa setara &lt; <strong>Rp ${Math.round(bvr.sewaBulananImpasIdr).toLocaleString('id-ID')}/bln</strong>, lebih menguntungkan menyewa.`
+    : '';
 
   container.innerHTML = `
     <div class="ihpr-legend">
@@ -479,5 +485,9 @@ export function renderBuyVsRentSvg(container, bvr) {
       <text x="${padL}" y="${h - 4}" fill="#7E8CA8" font-family="Geist Mono, monospace" font-size="9">Th 1</text>
       <text x="${w - padR}" y="${h - 4}" fill="#A3AEC6" text-anchor="end" font-family="Geist Mono, monospace" font-size="9">Th ${rows.length}</text>
     </svg>
-    <div class="chart-caption">${winText} ${bvr.sewaPembandingAsumsi ? `(Asumsi sewa 4%/thn = Rp ${Math.round(bvr.sewaBulananPembanding).toLocaleString('id-ID')}/bln.)` : ''}</div>`;
+    <div class="chart-caption">${winText} ${bvr.sewaPembandingAsumsi ? `(Asumsi sewa 4%/thn = Rp ${Math.round(bvr.sewaBulananPembanding).toLocaleString('id-ID')}/bln.)` : ''}</div>
+    <div class="bvr-tipping">
+      <div>${tippingLine}</div>
+      ${breakevenLine ? `<div>${breakevenLine}</div>` : ''}
+    </div>`;
 }

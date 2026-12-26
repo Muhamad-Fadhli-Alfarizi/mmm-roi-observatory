@@ -545,9 +545,36 @@ export function compareBuyVsRent(inputs, roiRes, altNominalAnnualPct, taxCfg) {
   }
 
   const last = seriTahunan[seriTahunan.length - 1];
+  const evalRentWealth = (sewaBlnTest) => {
+    let portofolio = roiRes.modalAwal;
+    for (let t = 1; t <= years; t += 1) {
+      const row = roiRes.tahunan[t - 1];
+      const biayaBeliTunai = row.cicilan + row.ipl + row.pbb;
+      const sewaT = sewaBlnTest * 12 * Math.pow(1 + inflasi, t - 1);
+      portofolio = portofolio * (1 + altRate) + (biayaBeliTunai - sewaT);
+    }
+    return portofolio;
+  };
+
+  let sewaBulananImpasIdr = null;
+  const maxSewaTest = Math.max(Number(inputs.hargaBeli) || 0, 0) * 0.03;
+  const diffAt0 = last.kekayaanBeli - evalRentWealth(0);
+  const diffAtMax = last.kekayaanBeli - evalRentWealth(maxSewaTest);
+  if (Number.isFinite(diffAt0) && Number.isFinite(diffAtMax) && diffAt0 <= 0 && diffAtMax >= 0 && maxSewaTest > 0) {
+    let lo = 0;
+    let hi = maxSewaTest;
+    for (let i = 0; i < 36; i += 1) {
+      const mid = 0.5 * (lo + hi);
+      if (last.kekayaanBeli - evalRentWealth(mid) >= 0) hi = mid;
+      else lo = mid;
+    }
+    sewaBulananImpasIdr = Math.round(0.5 * (lo + hi));
+  }
+
   return {
     sewaBulananPembanding: sewaBln0,
     sewaPembandingAsumsi,
+    sewaBulananImpasIdr,
     altNominalAnnualPct: Number(altNominalAnnualPct),
     seriTahunan,
     tahunBeliMenang,
@@ -555,5 +582,107 @@ export function compareBuyVsRent(inputs, roiRes, altNominalAnnualPct, taxCfg) {
     kekayaanSewaAkhir: last.kekayaanSewa,
     selisihAkhirIdr: last.selisih,
     pajakRef: taxCfg?.pajak_aset_pembanding?.deposito_pph_final?.tarif ?? 0.2,
+  };
+}
+
+/**
+ * Adaptasi kerangka evaluasi standar New York (StreetEasy/NYT) & Singapura (99.co/MAS):
+ * - Cap Rate (Net Operating Income Thn 1 / Harga Beli)
+ * - Cash-on-Cash Return Thn 1
+ * - Price-to-Rent Ratio (P/R: <15x Menarik, 15-20x Wajar, >20x Premium)
+ * - Keterjangkauan KPR DSR 30% (gaji minimum aman berdasarkan cicilan puncak)
+ * - Daya tarik lokasi gabungan (rata-rata skor nyata OSM Transit & Fasilitas)
+ */
+export function evaluateInvestmentMetrics(
+  inputs,
+  roiRes,
+  mcRes,
+  depRealAnnualPct,
+  { transitScore = null, amenityScore = null } = {}
+) {
+  const capRatePct = Number((roiRes?.netYieldPct ?? 0).toFixed(2));
+  const cashOnCashPct = Number((roiRes?.cashOnCashPct ?? 0).toFixed(2));
+  const sewaBln = Number(inputs?.sewaBulanan) || 0;
+  const hargaBeli = Number(inputs?.hargaBeli) || 0;
+  const priceToRentRatio = sewaBln > 0 && hargaBeli > 0
+    ? Number((hargaBeli / (sewaBln * 12)).toFixed(1))
+    : null;
+  const priceToRentLabel = priceToRentRatio === null
+    ? 'Hunian sendiri'
+    : priceToRentRatio < 15
+      ? 'Menarik (<15×)'
+      : priceToRentRatio <= 20
+        ? 'Wajar (15–20×)'
+        : 'Premium (>20×)';
+
+  const cicilanPuncakIdr = inputs?.pakaiKpr
+    ? Math.max(Number(roiRes?.cicilanBulananKpr) || 0, Number(roiRes?.cicilanBulananFloating) || 0)
+    : 0;
+  const penghasilanMinDsr30Idr = cicilanPuncakIdr > 0 ? Math.ceil(cicilanPuncakIdr / 0.30) : 0;
+
+  const locParts = [transitScore, amenityScore]
+    .filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v)))
+    .map(Number);
+  const skorLokasi = locParts.length
+    ? Math.round(locParts.reduce((a, b) => a + b, 0) / locParts.length)
+    : null;
+
+  const p50 = Number(mcRes?.roiRiilTahunan?.p50 ?? roiRes?.roiRiilTahunanPct ?? 0);
+  const dep = Number(depRealAnnualPct) || 0;
+  const fmtPctShort = (v, withSign = false) => {
+    const s = withSign && v > 0 ? '+' : v < 0 ? '−' : '';
+    return `${s}${Math.abs(v).toFixed(1).replace('.', ',')}%`;
+  };
+
+  const imbalStatus = p50 >= dep ? 'Melampaui' : p50 >= dep - 1 ? 'Mendekati' : 'Di bawah';
+  const imbalTone = p50 >= dep ? 'lamp' : p50 >= dep - 1 ? 'neutral' : 'cyan';
+
+  const kasStatus = cashOnCashPct >= 0 ? 'Positif' : cashOnCashPct >= -5 ? 'Defisit ringan' : 'Defisit';
+  const kasTone = cashOnCashPct >= 0 ? 'lamp' : cashOnCashPct >= -5 ? 'neutral' : 'cyan';
+
+  const prStatus = priceToRentRatio === null
+    ? 'Hunian sendiri'
+    : priceToRentRatio < 15
+      ? 'Menarik'
+      : priceToRentRatio <= 20
+        ? 'Wajar'
+        : 'Mahal utk beli';
+  const prTone = priceToRentRatio === null
+    ? 'neutral'
+    : priceToRentRatio < 15
+      ? 'lamp'
+      : priceToRentRatio <= 20
+        ? 'neutral'
+        : 'cyan';
+
+  const lokStatus = skorLokasi === null
+    ? 'Akses laut'
+    : skorLokasi >= 75
+      ? 'Tinggi'
+      : skorLokasi >= 50
+        ? 'Menengah'
+        : 'Rendah';
+  const lokTone = skorLokasi === null
+    ? 'neutral'
+    : skorLokasi >= 75
+      ? 'lamp'
+      : skorLokasi >= 50
+        ? 'neutral'
+        : 'cyan';
+
+  return {
+    capRatePct,
+    cashOnCashPct,
+    priceToRentRatio,
+    priceToRentLabel,
+    cicilanPuncakIdr,
+    penghasilanMinDsr30Idr,
+    skorLokasi,
+    indikator: [
+      { key: 'imbal_hasil', label: 'Imbal hasil vs Dep.', nilai: `${fmtPctShort(p50, true)}/thn`, status: imbalStatus, tone: imbalTone },
+      { key: 'arus_kas', label: 'Arus kas (CoC)', nilai: `${fmtPctShort(cashOnCashPct, true)}/thn`, status: kasStatus, tone: kasTone },
+      { key: 'valuasi_sewa', label: 'Price-to-Rent', nilai: priceToRentRatio !== null ? `${priceToRentRatio.toFixed(1).replace('.', ',')}×` : '—', status: prStatus, tone: prTone },
+      { key: 'lokasi', label: 'Daya tarik lokasi', nilai: skorLokasi !== null ? `${skorLokasi}/100` : '—', status: lokStatus, tone: lokTone },
+    ],
   };
 }

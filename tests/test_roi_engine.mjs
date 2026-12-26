@@ -16,6 +16,7 @@ import {
   checkAssumptionWarnings,
   solveDecisionTargets,
   compareBuyVsRent,
+  evaluateInvestmentMetrics,
 } from '../docs/js/roi-engine.js';
 import { runMonteCarloSimulation, buildSummarySentence } from '../docs/js/monte-carlo.js';
 
@@ -188,4 +189,55 @@ test('compareBuyVsRent mengembalikan seri T tahun dan flag asumsi sewa', () => {
   assert.equal(bvr.seriTahunan.length, 10);
   assert.equal(bvr.sewaPembandingAsumsi, true);
   assert.ok(Number.isFinite(bvr.selisihAkhirIdr));
+  assert.ok(bvr.sewaBulananImpasIdr > 0 && bvr.sewaBulananImpasIdr < inputs.hargaBeli * 0.03);
+  // Verifikasi owner-occupied: pada sewa impas, portofolio Sewa+Investasi akhir == hasilJualBersih Beli
+  let portofolio = roi.modalAwal;
+  for (let t = 1; t <= 10; t += 1) {
+    const row = roi.tahunan[t - 1];
+    const biayaBeliTunai = row.cicilan + row.ipl + row.pbb;
+    const sewaT = bvr.sewaBulananImpasIdr * 12 * Math.pow(1 + inputs.inflasiPct / 100, t - 1);
+    portofolio = portofolio * (1 + 0.034) + (biayaBeliTunai - sewaT);
+  }
+  assert.ok(Math.abs(bvr.kekayaanBeliAkhir - portofolio) < 1_000_000);
+});
+
+test('evaluateInvestmentMetrics menghitung Cap Rate, Price-to-Rent, DSR 30% & 4 indikator NYC/SG', () => {
+  const baseInputs = {
+    hargaBeli: 1_200_000_000,
+    jenisProperti: 'apartemen',
+    luasM2: 60,
+    pakaiKpr: true,
+    dpPct: 20,
+    bungaKprPct: 7.44,
+    tenorKprTahun: 15,
+    sewaBulanan: 7_500_000,
+    vacancyPct: 10,
+    iplBulanan: 500_000,
+    periodeTahun: 10,
+    pertumbuhanHargaPct: 2.0,
+    inflasiPct: 2.5,
+    rasioNjopPct: 70,
+    komisiJualPct: 2.5,
+    statusPerolehan: 'pertama',
+  };
+  const roi = calculatePropertyRoi(baseInputs, taxCfg);
+  const mc = runMonteCarloSimulation(baseInputs, taxCfg, { iterations: 200, seed: 42 });
+  const ev = evaluateInvestmentMetrics(baseInputs, roi, mc, 0.9, { transitScore: 80, amenityScore: 76 });
+  assert.equal(ev.priceToRentRatio, 13.3);
+  assert.equal(ev.priceToRentLabel, 'Menarik (<15×)');
+  assert.equal(ev.capRatePct, Number(roi.netYieldPct.toFixed(2)));
+  assert.equal(ev.penghasilanMinDsr30Idr, Math.ceil(roi.cicilanBulananKpr / 0.30));
+  assert.equal(ev.skorLokasi, 78);
+  assert.equal(ev.indikator.length, 4);
+  assert.equal(ev.indikator[2].status, 'Menarik');
+  assert.equal(ev.indikator[3].status, 'Tinggi');
+
+  const noRent = { ...baseInputs, sewaBulanan: 0, pakaiKpr: false };
+  const roiNr = calculatePropertyRoi(noRent, taxCfg);
+  const evNr = evaluateInvestmentMetrics(noRent, roiNr, { roiRiilTahunan: { p50: -1.5 } }, 0.9, { transitScore: null, amenityScore: null });
+  assert.equal(evNr.priceToRentRatio, null);
+  assert.equal(evNr.priceToRentLabel, 'Hunian sendiri');
+  assert.equal(evNr.penghasilanMinDsr30Idr, 0);
+  assert.equal(evNr.skorLokasi, null);
+  assert.equal(evNr.indikator[0].tone, 'cyan');
 });

@@ -6,7 +6,7 @@
 
 import { hydrateIcons } from './icons.js';
 import { createCityLightMap, getMetricValue } from './jakarta-map.js';
-import { calculatePropertyRoi, compareAlternativeAssets, checkAssumptionWarnings, solveDecisionTargets, compareBuyVsRent } from './roi-engine.js';
+import { calculatePropertyRoi, compareAlternativeAssets, checkAssumptionWarnings, solveDecisionTargets, compareBuyVsRent, evaluateInvestmentMetrics } from './roi-engine.js';
 import { runMonteCarloSimulation } from './monte-carlo.js';
 import { analyzeSpatialPricing, parseUserListingCsv, buildBlankListingCsvTemplate } from './spatial-stats.js';
 import { renderMonteCarloSvg, renderAssetCompareSvg, renderBuyVsRentSvg } from './charts.js';
@@ -21,6 +21,7 @@ import {
   renderJakartaSummaryView,
   renderKelurahanDetailView,
   renderCalcCosts,
+  renderCalcEvalStd,
   renderDataTabContent,
   renderSourcesPopover,
   buildCalcSummaryText,
@@ -29,7 +30,7 @@ import {
 
 const IS_DEV = new URLSearchParams(window.location.search).get('dev') === '1';
 const VALID_TABS = new Set(['wilayah', 'kalkulator', 'data']);
-const VALID_METRICS = new Set(['harga', 'yield', 'growth', 'roi', 'transit', 'lisa']);
+const VALID_METRICS = new Set(['harga', 'yield', 'growth', 'roi', 'transit', 'amenities', 'lisa']);
 const ONBOARD_KEY = 'jkt_roi_onboard_dismissed_v1';
 
 const state = {
@@ -42,7 +43,10 @@ const state = {
   kotaGeojson: null,
   contextLines: null,
   transitAccess: null,
+  amenities: null,
   demographics: null,
+  screener: { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' },
+  activeStation: null,
   savedScenarioA: null,
   spatialWeights: null,
   spatialAnalysis: null,
@@ -175,7 +179,7 @@ function switchTab(tabId) {
   writeHashState();
   if (state.activeTab === 'kalkulator') recomputeCalculator();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics);
+    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics, state.amenities);
     document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
   }
 }
@@ -188,11 +192,116 @@ function setPopoverOpen(open) {
   btn.setAttribute('aria-expanded', String(open));
 }
 
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const r = Math.PI / 180;
+  const p1 = lat1 * r;
+  const p2 = lat2 * r;
+  const dp = (lat2 - lat1) * r;
+  const dl = (lng2 - lng1) * r;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function isScreenerActive() {
+  const s = state.screener;
+  return Boolean(s.rail || s.scbd || s.amenity || s.kota || s.maxHargaJt);
+}
+
+function computeScreenerMatches() {
+  if (!state.activeRegionMetrics) return [];
+  const s = state.screener;
+  const trMap = state.transitAccess?.kelurahan || {};
+  const amMap = state.amenities?.kelurahan || {};
+  const swMap = state.spatialWeights?.kelurahan || {};
+
+  const out = state.activeRegionMetrics.kelurahan.filter((k) => {
+    if (k.wilayah_id === 'kep_seribu') return false;
+    const tr = trMap[k.kode_kel];
+    const am = amMap[k.kode_kel];
+    const sw = swMap[k.kode_kel];
+    if (s.kota && k.wilayah_id !== s.kota) return false;
+    if (s.scbd && (!(sw?.jarak_scbd_km <= Number(s.scbd)))) return false;
+    if (s.rail === 'mrt_1' && !(tr?.d_mrt !== null && tr?.d_mrt !== undefined && tr.d_mrt <= 1.0)) return false;
+    if (s.rail === 'krl_1' && !(tr?.d_krl !== null && tr?.d_krl !== undefined && tr.d_krl <= 1.0)) return false;
+    if (s.rail === 'lrt_1' && !(tr?.d_lrt !== null && tr?.d_lrt !== undefined && tr.d_lrt <= 1.0)) return false;
+    if (s.rail === 'tr_70' && !(tr?.s !== null && tr?.s !== undefined && tr.s >= 70)) return false;
+    if (s.amenity === 'rs_15' && !(am?.d_rs !== null && am?.d_rs !== undefined && am.d_rs <= 1.5)) return false;
+    if (s.amenity === 'ml_15' && !(am?.d_ml !== null && am?.d_ml !== undefined && am.d_ml <= 1.5)) return false;
+    if (s.amenity === 'am_75' && !(am?.s !== null && am?.s !== undefined && am.s >= 75)) return false;
+    if (s.maxHargaJt && !(k.median_harga_m2_idr && k.median_harga_m2_idr <= Number(s.maxHargaJt) * 1e6)) return false;
+    return true;
+  });
+
+  out.sort((a, b) => {
+    if (a.median_harga_m2_idr && b.median_harga_m2_idr) return a.median_harga_m2_idr - b.median_harga_m2_idr;
+    const sa = (trMap[a.kode_kel]?.s || 0) + (amMap[a.kode_kel]?.s || 0);
+    const sb = (trMap[b.kode_kel]?.s || 0) + (amMap[b.kode_kel]?.s || 0);
+    return sb - sa;
+  });
+  return out;
+}
+
+function applyScreener() {
+  state.activeStation = null;
+  state.map?.clearStationRadius();
+  const active = isScreenerActive();
+  const matches = active ? computeScreenerMatches() : null;
+  if (state.screener.kota) {
+    state.activeKota = state.screener.kota;
+    document.querySelectorAll('.city-chip').forEach((c) => {
+      const on = c.dataset.kota === state.activeKota;
+      c.classList.toggle('is-active', on);
+      c.setAttribute('aria-pressed', String(on));
+    });
+  } else if (state.activeKota) {
+    clearActiveKota();
+  }
+  state.map?.setFilterMatches(matches ? new Set(matches.map((k) => k.kode_kel)) : null);
+  refreshWilayahPanel();
+}
+
+function resetScreener() {
+  state.screener = { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' };
+  clearActiveKota();
+  state.map?.setFilterMatches(null);
+  refreshWilayahPanel();
+}
+
+function activateStationRadius(station, radiusKm = 1.5) {
+  if (!station || !state.kelGeojson) return;
+  clearActiveKota();
+  state.selectedKodeKel = null;
+  const matches = [];
+  for (const feat of state.kelGeojson.features) {
+    const p = feat.properties;
+    if (p.wilayah_id === 'kep_seribu') continue;
+    const d = haversineKm(station.lat, station.lng, Number(p.lat), Number(p.lng));
+    if (d <= radiusKm) {
+      const item = state.allKelMap.get(p.kode_kel);
+      if (item) matches.push({ item, distKm: d });
+    }
+  }
+  matches.sort((a, b) => a.distKm - b.distKm);
+  state.activeStation = { station, radiusKm, matches };
+  state.map?.focusStationRadius(station, radiusKm, new Set(matches.map((m) => m.item.kode_kel)));
+  if (state.activeTab !== 'wilayah') switchTab('wilayah');
+  else refreshWilayahPanel();
+}
+
+function clearStationMode(resetMap = false) {
+  state.activeStation = null;
+  state.map?.clearStationRadius();
+  state.map?.setFilterMatches(isScreenerActive() ? new Set(computeScreenerMatches().map((k) => k.kode_kel)) : null);
+  if (resetMap) state.map?.resetView(true);
+  refreshWilayahPanel();
+}
+
 function refreshWilayahPanel() {
   const host = document.getElementById('view-wilayah');
   if (!host) return;
   const item = state.selectedKodeKel ? state.allKelMap.get(state.selectedKodeKel) : null;
   if (!item) {
+    const scrActive = isScreenerActive();
     renderJakartaSummaryView(
       host,
       state.market,
@@ -200,7 +309,24 @@ function refreshWilayahPanel() {
       state.activeRegionMetrics,
       (kode) => selectKelurahan(kode, true),
       () => setPopoverOpen(true),
-      () => enableDemoMode()
+      () => enableDemoMode(),
+      {
+        amenities: state.amenities,
+        transitAccess: state.transitAccess,
+        screenerState: state.screener,
+        screenerMatches: scrActive ? computeScreenerMatches() : null,
+        isScreenerActive: scrActive,
+        stationState: state.activeStation,
+        onScreenerChange: (key, val) => {
+          state.screener[key] = val;
+          applyScreener();
+        },
+        onScreenerReset: () => resetScreener(),
+        onStationRadiusChange: (r) => {
+          if (state.activeStation?.station) activateStationRadius(state.activeStation.station, r);
+        },
+        onStationClear: () => clearStationMode(true),
+      }
     );
     return;
   }
@@ -208,9 +334,13 @@ function refreshWilayahPanel() {
   const lisaItem = state.spatialAnalysis?.lisaByKode?.[item.kode_kel] || null;
   const mediaItem = state.mediaMap[item.kode_kel] || null;
   const transitItem = state.transitAccess?.kelurahan?.[item.kode_kel] || null;
+  const amenityItem = state.amenities?.kelurahan?.[item.kode_kel] || null;
   const demoKota = state.demographics?.by_wilayah?.[item.wilayah_id] || null;
 
-  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, transitItem, demoKota, state.jktAvg, state.allKelMap, {
+  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, transitItem, amenityItem, demoKota, state.jktAvg, state.allKelMap, {
+    spatialWeights: state.spatialWeights,
+    transitAccess: state.transitAccess,
+    amenitiesData: state.amenities,
     onClose: () => selectKelurahan(null, true),
     onSelectNeighbor: (nbrKode) => selectKelurahan(nbrKode, true),
     onCalcHere: (kelItem) => {
@@ -238,6 +368,10 @@ function clearActiveKota() {
 
 function selectKelurahan(kode, animateMap = true, { preserveTab = false } = {}) {
   state.selectedKodeKel = kode || null;
+  if (state.selectedKodeKel) {
+    state.activeStation = null;
+    state.map?.clearStationRadius();
+  }
   clearActiveKota();
   if (state.selectedKodeKel) syncCalcKelLabel(state.selectedKodeKel);
   writeHashState();
@@ -328,13 +462,13 @@ function applyMetrics(nextMetrics, isLocalCsv = false) {
 
   refreshWilayahPanel();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics);
+    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics, state.amenities);
     document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
   }
 }
 
-// ---------- Autocomplete Combobox Generik (Topbar & Kalkulator) ----------
-function wireKelCombobox({ inputId, listId, idPrefix, onPick, showValue = true }) {
+// ---------- Autocomplete Combobox Generik (Topbar gabungan Stasiun+Kelurahan & Kalkulator) ----------
+function wireKelCombobox({ inputId, listId, idPrefix, onPick, onPickStation = null, showValue = true }) {
   const inp = document.getElementById(inputId);
   const list = document.getElementById(listId);
   if (!inp || !list) return;
@@ -359,18 +493,39 @@ function wireKelCombobox({ inputId, listId, idPrefix, onPick, showValue = true }
   const render = (query) => {
     if (!state.activeRegionMetrics) return;
     const q = String(query || '').trim().toLowerCase().split('·')[0].trim();
-    matches = state.activeRegionMetrics.kelurahan
+    const stMatches = onPickStation && q.length >= 2 && state.transitAccess?.stations
+      ? state.transitAccess.stations
+          .filter((st) => st.n.toLowerCase().includes(q) || st.m.toLowerCase().includes(q) || `${st.m} ${st.n}`.toLowerCase().includes(q))
+          .slice(0, 4)
+          .map((st) => ({ kind: 'station', data: st }))
+      : [];
+    const kelMatches = state.activeRegionMetrics.kelurahan
       .filter((k) => !q || k.nama_kel.toLowerCase().includes(q) || k.nama_kec.toLowerCase().includes(q) || k.nama_kota.toLowerCase().includes(q))
-      .slice(0, 12);
+      .slice(0, stMatches.length ? 8 : 12)
+      .map((k) => ({ kind: 'kel', data: k }));
+
+    matches = [...stMatches, ...kelMatches];
     activeIdx = matches.length ? 0 : -1;
 
     if (!matches.length) {
-      list.innerHTML = `<li class="search-empty">Kelurahan tidak ditemukan</li>`;
+      list.innerHTML = `<li class="search-empty">Kelurahan atau stasiun tidak ditemukan</li>`;
     } else {
       const lisaByKode = state.spatialAnalysis?.lisaByKode || {};
-      list.innerHTML = matches.map((k, idx) => {
+      list.innerHTML = matches.map((entry, idx) => {
+        if (entry.kind === 'station') {
+          const st = entry.data;
+          return `<li class="search-option" id="${idPrefix}-opt-${idx}" role="option" data-opt-idx="${idx}" aria-selected="${idx === 0}">
+            <div>
+              <div class="search-opt-name"><span class="search-opt-badge">${st.m}</span>${st.n}</div>
+              <div class="search-opt-meta">Stasiun rel · sorot radius 1,5 km</div>
+            </div>
+            <span class="search-opt-val">Radius</span>
+          </li>`;
+        }
+        const k = entry.data;
         const trItem = state.transitAccess?.kelurahan?.[k.kode_kel] || null;
-        const v = getMetricValue(k, lisaByKode[k.kode_kel], state.activeMetric, trItem);
+        const amItem = state.amenities?.kelurahan?.[k.kode_kel] || null;
+        const v = getMetricValue(k, lisaByKode[k.kode_kel], state.activeMetric, trItem, amItem);
         const valStr = v !== null && v !== undefined ? formatMetricValue(v, state.activeMetric) : 'Belum ada data';
         return `<li class="search-option" id="${idPrefix}-opt-${idx}" role="option" data-opt-idx="${idx}" aria-selected="${idx === 0}">
           <div>
@@ -383,9 +538,10 @@ function wireKelCombobox({ inputId, listId, idPrefix, onPick, showValue = true }
       list.querySelectorAll('[data-opt-idx]').forEach((li) => {
         li.addEventListener('mousedown', (e) => {
           e.preventDefault();
-          const item = matches[Number(li.dataset.optIdx)];
-          if (item) {
-            onPick(item);
+          const entry = matches[Number(li.dataset.optIdx)];
+          if (entry) {
+            if (entry.kind === 'station') onPickStation?.(entry.data);
+            else onPick(entry.data);
             close();
           }
         });
@@ -410,7 +566,9 @@ function wireKelCombobox({ inputId, listId, idPrefix, onPick, showValue = true }
       updateActive();
     } else if (e.key === 'Enter' && activeIdx >= 0 && matches[activeIdx]) {
       e.preventDefault();
-      onPick(matches[activeIdx]);
+      const entry = matches[activeIdx];
+      if (entry.kind === 'station') onPickStation?.(entry.data);
+      else onPick(entry.data);
       close();
     } else if (e.key === 'Escape') {
       close();
@@ -577,6 +735,8 @@ function recomputeCalculator() {
     if (resWrap) resWrap.hidden = true;
     const dSecEmpty = document.getElementById('calc-decision-sec');
     if (dSecEmpty) dSecEmpty.hidden = true;
+    const evalEmpty = document.getElementById('calc-eval-std');
+    if (evalEmpty) evalEmpty.hidden = true;
     if (assetsChart) assetsChart.innerHTML = '';
     if (bvrChart) bvrChart.innerHTML = '';
     if (costsHost) costsHost.innerHTML = '<div class="cost-row"><span>Belum ada perhitungan aktif.</span><strong>—</strong></div>';
@@ -646,6 +806,12 @@ function recomputeCalculator() {
     }
   }
   if (dSec) dSec.hidden = false;
+
+  const evalStd = evaluateInvestmentMetrics(inputs, roi, mc, dep.tahunanRiilPct, {
+    transitScore: state.transitAccess?.kelurahan?.[inputs.kodeKel]?.s ?? null,
+    amenityScore: state.amenities?.kelurahan?.[inputs.kodeKel]?.s ?? null,
+  });
+  renderCalcEvalStd(document.getElementById('calc-eval-std'), evalStd, inputs);
 
   // Perbandingan Skenario A vs B (jika A tersimpan)
   renderCompareBox();
@@ -774,6 +940,10 @@ function wireEvents() {
   document.getElementById('btn-zoom-out')?.addEventListener('click', () => state.map?.zoomBy(1 / 1.45));
   document.getElementById('btn-reset-map')?.addEventListener('click', () => {
     document.getElementById('btn-kep-seribu')?.classList.remove('is-active');
+    state.activeStation = null;
+    state.screener = { rail: '', scbd: '', amenity: '', kota: '', maxHargaJt: '' };
+    state.map?.clearStationRadius();
+    state.map?.setFilterMatches(null);
     selectKelurahan(null, true);
   });
   document.getElementById('btn-kep-seribu')?.addEventListener('click', (e) => {
@@ -825,7 +995,7 @@ function wireEvents() {
     if (pop && !pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) setPopoverOpen(false);
   });
 
-  // Combobox topbar & kalkulator
+  // Combobox topbar (stasiun + kelurahan) & kalkulator
   wireKelCombobox({
     inputId: 'kel-search',
     listId: 'kel-listbox',
@@ -834,6 +1004,10 @@ function wireEvents() {
     onPick: (item) => {
       document.getElementById('kel-search').value = item.nama_kel;
       selectKelurahan(item.kode_kel, true);
+    },
+    onPickStation: (station) => {
+      document.getElementById('kel-search').value = `${station.m} ${station.n}`;
+      activateStationRadius(station, 1.5);
     },
   });
   wireKelCombobox({
@@ -858,6 +1032,10 @@ function wireEvents() {
     } else if (e.key === 'Escape') {
       const pop = document.getElementById('sources-popover');
       if (pop && !pop.hidden) { setPopoverOpen(false); return; }
+      if (state.activeStation) {
+        clearStationMode(true);
+        return;
+      }
       if (state.selectedKodeKel || state.activeKota) {
         clearActiveKota();
         selectKelurahan(null, true);
@@ -992,7 +1170,7 @@ async function boot() {
   hydrateIcons();
   const initHash = readHashState();
 
-  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, demoRes, swRes, taxRes, mediaRes] = await Promise.all([
+  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes] = await Promise.all([
     fetch('data/market_summary.json'),
     fetch('data/benchmarks.json'),
     fetch('data/region_metrics.json'),
@@ -1000,12 +1178,13 @@ async function boot() {
     fetch('data/regions_jakarta.geojson'),
     fetch('data/jakarta_context_lines.geojson'),
     fetch('data/transit_accessibility.json'),
+    fetch('data/amenities_jakarta.json'),
     fetch('data/demographics_jakarta.json'),
     fetch('data/spatial_weights_jakarta.json'),
     fetch('config/tax.json'),
     fetch('data/kelurahan-media.json'),
   ]);
-  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, demoRes, swRes, taxRes, mediaRes]) {
+  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, amRes, demoRes, swRes, taxRes, mediaRes]) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   }
 
@@ -1016,6 +1195,7 @@ async function boot() {
   state.kotaGeojson = await kotaGeoRes.json();
   state.contextLines = await ctxRes.json();
   state.transitAccess = await trRes.json();
+  state.amenities = await amRes.json();
   state.demographics = await demoRes.json();
   state.spatialWeights = await swRes.json();
   state.taxCfg = await taxRes.json();
@@ -1049,6 +1229,7 @@ async function boot() {
     kotaOverlayGeojson: state.kotaGeojson,
     contextLinesGeojson: state.contextLines,
     transitAccessibility: state.transitAccess,
+    amenitiesData: state.amenities,
     regionMetrics: state.activeRegionMetrics,
     spatialWeights: state.spatialWeights,
     spatialAnalysis: state.spatialAnalysis,
