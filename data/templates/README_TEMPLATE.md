@@ -6,12 +6,13 @@ Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, cat
 
 ### Cara Cepat (Direkomendasikan): Template Excel (`template_sampel_jakarta.xlsx`)
 1. Salin [`template_sampel_jakarta.xlsx`](./template_sampel_jakarta.xlsx) ke `data/user/template_sampel_jakarta.xlsx`.
-2. Buka di **Excel** atau **Google Sheets** — 40 kelurahan prioritas (`3` baris jual + `2` baris sewa per kelurahan) sudah terisi, lengkap dengan dropdown validasi, rumus otomatis `Rp/m²`, `sewa/bln`, `status_validasi`, dan ringkasan progres di sheet `Panduan`.
+2. Buka di **Excel** atau **Google Sheets** — workbook ramping **4 sheet** (`Panduan`, `Progres_267_Kelurahan`, `Listing_Jual`, `Sewa_Tahunan`). **Seluruh 267 kelurahan DKI Jakarta** sudah terisi rapi urut kota → kecamatan → kelurahan dengan **`4` sampel jual + `4` sampel sewa per kelurahan** (`1.068` baris masing-masing), dropdown validasi, rumus otomatis `Rp/m²`, `sewa/bln`, `status`, dan ringkasan progres di sheet `Panduan`.
 3. Konversi otomatis ke CSV lalu agregasi:
    ```bash
    python data-pipeline/import_excel_to_csv.py
    Rscript data-pipeline/04_aggregate_user_samples.R
    ```
+   Kolom opsional CSV (`sertifikat`, `kondisi`, `furnish`, `catatan`) otomatis diisi kosong saat dikonversi agar tetap kompatibel dengan skema pipeline & tab Data.
 
 ### Daftar Prioritas 40 Kelurahan (`priority_40_kelurahan.csv`)
 Untuk memulai agar peta choropleth, Moran's I, dan LISA langsung bermakna secara statistik tanpa harus mengisi seluruh 267 kelurahan sekaligus, prioritaskan **40 kelurahan aktif** (8 kelurahan per kota daratan) pada [`priority_40_kelurahan.csv`](./priority_40_kelurahan.csv) — lengkap dengan `kode_kel`, jarak ke SCBD, stasiun MRT/LRT/KRL terdekat (OSM `ODbL 1.0`), serta target minimum (`3` listing jual & `2` listing sewa per kelurahan).

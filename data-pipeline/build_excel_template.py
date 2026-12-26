@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Bangun workbook Excel siap isi untuk pengumpulan data sampel harga jual, sewa,
-dan NJOP (40 kelurahan prioritas DKI Jakarta) dengan rumus otomatis, validasi dropdown,
-dan sheet referensi 267 kelurahan.
+"""Bangun workbook Excel sederhana dan siap isi untuk pengumpulan data sampel
+asking price jual dan sewa tahunan pada SELURUH 267 kelurahan DKI Jakarta
+(4 sampel per kelurahan = 1.068 baris masing-masing).
 
 Output: data/templates/template_sampel_jakarta.xlsx
 """
 
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -20,15 +19,27 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parent.parent
-PRIORITY_CSV = ROOT / "data" / "templates" / "priority_40_kelurahan.csv"
 GEO_PATH = ROOT / "docs" / "data" / "kelurahan_jakarta.geojson"
 OUT_XLSX = ROOT / "data" / "templates" / "template_sampel_jakarta.xlsx"
 
-# Palet rapi City Light (versi cetak terang agar nyaman diisi di Excel/Sheets)
+CITY_ORDER = {
+    "jkt_pusat": 1,
+    "jkt_selatan": 2,
+    "jkt_barat": 3,
+    "jkt_utara": 4,
+    "jkt_timur": 5,
+    "kep_seribu": 6,
+}
+
+SAMPLES_PER_KEL = 4
+
+# Palet rapi City Light (versi terang agar nyaman diisi di Excel/Google Sheets)
 FILL_HEADER = PatternFill("solid", fgColor="0D1424")
 FILL_SUBHEAD = PatternFill("solid", fgColor="1A2540")
-FILL_PREFILL = PatternFill("solid", fgColor="F1F5F9")
-FILL_INPUT = PatternFill("solid", fgColor="FFFBEB")
+FILL_PREFILL_EVEN = PatternFill("solid", fgColor="F1F5F9")
+FILL_PREFILL_ODD = PatternFill("solid", fgColor="F8FAFC")
+FILL_INPUT_EVEN = PatternFill("solid", fgColor="FFFBEB")
+FILL_INPUT_ODD = PatternFill("solid", fgColor="FFFFFF")
 FILL_FORMULA = PatternFill("solid", fgColor="EEF2FF")
 FILL_OK = PatternFill("solid", fgColor="DCFCE7")
 FILL_WARN = PatternFill("solid", fgColor="FEF3C7")
@@ -44,24 +55,19 @@ FONT_FORMULA = Font(name="Calibri", size=10, color="1E3A8A")
 FONT_BOLD = Font(name="Calibri", size=10, bold=True, color="0D1424")
 
 THIN_SIDE = Side(style="thin", color="CBD5E1")
+GROUP_BOTTOM_SIDE = Side(style="thin", color="64748B")
 BORDER_CELL = Border(left=THIN_SIDE, right=THIN_SIDE, top=THIN_SIDE, bottom=THIN_SIDE)
+BORDER_GROUP_END = Border(left=THIN_SIDE, right=THIN_SIDE, top=THIN_SIDE, bottom=GROUP_BOTTOM_SIDE)
 
 ALIGN_LEFT = Alignment(horizontal="left", vertical="center", wrap_text=False)
 ALIGN_LEFT_WRAP = Alignment(horizontal="left", vertical="center", wrap_text=True)
 ALIGN_RIGHT = Alignment(horizontal="right", vertical="center")
 ALIGN_CENTER = Alignment(horizontal="center", vertical="center")
 
-WILAYAH_CODES = "jkt_pusat,jkt_selatan,jkt_barat,jkt_timur,jkt_utara,kep_seribu"
-
-
-def load_priority_40() -> list[dict[str, str]]:
-    with PRIORITY_CSV.open("r", encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
 
 def load_all_267() -> list[dict[str, str]]:
     gj = json.loads(GEO_PATH.read_text(encoding="utf-8"))
-    rows = []
+    rows: list[dict[str, str]] = []
     for feat in gj["features"]:
         p = feat["properties"]
         rows.append({
@@ -71,11 +77,25 @@ def load_all_267() -> list[dict[str, str]]:
             "wilayah_id": p["wilayah_id"],
             "nama_kota": p["nama_kota"],
         })
-    rows.sort(key=lambda r: r["kode_kel"])
+    rows.sort(
+        key=lambda r: (
+            CITY_ORDER.get(r["wilayah_id"], 99),
+            r["nama_kec"].lower(),
+            r["nama_kel"].lower(),
+        )
+    )
+    if len(rows) != 267:
+        raise ValueError(f"Jumlah kelurahan diharapkan 267, ditemukan {len(rows)}")
     return rows
 
 
-def style_header_row(ws: Any, headers: list[str], col_widths: list[int]) -> None:
+def style_header_row(
+    ws: Any,
+    headers: list[str],
+    col_widths: list[int],
+    freeze_cell: str = "A2",
+    last_row: int = 1,
+) -> None:
     ws.row_dimensions[1].height = 28
     for idx, (title, width) in enumerate(zip(headers, col_widths), start=1):
         c = ws.cell(row=1, column=idx, value=title)
@@ -84,8 +104,8 @@ def style_header_row(ws: Any, headers: list[str], col_widths: list[int]) -> None
         c.alignment = ALIGN_CENTER if idx > 1 else ALIGN_LEFT
         c.border = BORDER_CELL
         ws.column_dimensions[get_column_letter(idx)].width = width
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
+    ws.freeze_panes = freeze_cell
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{last_row}"
 
 
 def add_list_validation(ws: Any, sqref: str, formula_csv: str, prompt: str = "") -> None:
@@ -99,17 +119,20 @@ def add_list_validation(ws: Any, sqref: str, formula_csv: str, prompt: str = "")
     dv.add(sqref)
 
 
-def build_panduan_sheet(ws: Any) -> None:
+def build_panduan_sheet(ws: Any, n_kel: int, total_rows: int) -> None:
+    last_sample_row = total_rows + 1
+    last_prog_row = n_kel + 1
+
     ws.views.sheetView[0].showGridLines = False
     ws.column_dimensions["A"].width = 3
-    ws.column_dimensions["B"].width = 34
-    ws.column_dimensions["C"].width = 22
+    ws.column_dimensions["B"].width = 36
+    ws.column_dimensions["C"].width = 24
     ws.column_dimensions["D"].width = 56
     ws.column_dimensions["E"].width = 3
 
     ws.merge_cells("B2:D2")
     title = ws["B2"]
-    title.value = "Jakarta Property ROI Observatory — Template Sampel Asking Price"
+    title.value = "Jakarta Property ROI Observatory — Template Sampel (267 Kelurahan)"
     title.fill = FILL_HEADER
     title.font = FONT_TITLE
     title.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -117,7 +140,10 @@ def build_panduan_sheet(ws: Any) -> None:
 
     ws.merge_cells("B3:D3")
     sub = ws["B3"]
-    sub.value = "Lembar kerja terstruktur untuk 40 kelurahan prioritas DKI Jakarta (tanpa scraping & tanpa data tiruan)."
+    sub.value = (
+        f"Sederhana & siap pakai: seluruh {n_kel} kelurahan DKI Jakarta × {SAMPLES_PER_KEL} sampel "
+        f"({total_rows:,} baris jual + {total_rows:,} baris sewa). Tanpa data tiruan."
+    ).replace(",", ".")
     sub.fill = FILL_SUBHEAD
     sub.font = Font(name="Calibri", size=10, italic=True, color="E2E8F0")
     sub.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -128,8 +154,7 @@ def build_panduan_sheet(ws: Any) -> None:
     ws["B5"].font = FONT_SEC
     ws.row_dimensions[5].height = 22
 
-    hdrs = ["Indikator", "Nilai", "Keterangan / Target"]
-    for idx, h in enumerate(hdrs, start=2):
+    for idx, h in enumerate(["Indikator", "Nilai", "Keterangan / Target"], start=2):
         c = ws.cell(row=6, column=idx, value=h)
         c.fill = FILL_HEADER
         c.font = FONT_HEADER
@@ -138,12 +163,36 @@ def build_panduan_sheet(ws: Any) -> None:
     ws.row_dimensions[6].height = 22
 
     metrics = [
-        ("Listing jual valid (OK)", '=COUNTIF(Listing_Jual!P2:P501,"OK")', "Target awal: 24–30 baris (8–10 kel.) | Ideal: 120 baris (40 kel.)", "#,##0"),
-        ("Listing sewa valid (OK)", '=COUNTIF(Sewa_Tahunan!N2:N401,"OK")', "Target awal: 16–20 baris (8–10 kel.) | Ideal: 80 baris (40 kel.)", "#,##0"),
-        ("Kelurahan terisi (>=1 jual)", '=COUNTIF(Referensi_40_Kelurahan!M2:M41,">=1")', "Minimum 8 kelurahan agar Moran's I & LISA aktif", "#,##0"),
-        ("Kelurahan lengkap (jual+sewa)", '=COUNTIF(Referensi_40_Kelurahan!O2:O41,"Lengkap")', "Sesuai target_min_listing & target_min_sewa (3 jual + 2 sewa)", "#,##0"),
-        ("Status Moran's I & LISA", '=IF(COUNTIF(Referensi_40_Kelurahan!M2:M41,">=1")>=8,"Siap aktif (>=8 kel.)","Belum cukup (<8 kel.)")', "Otomatis menyala di dashboard setelah >=8 kelurahan valid", "@"),
-        ("Baris NJOP opsional terisi", '=COUNTIF(NJOP_Opsional!E2:E201,">0")', "Opsional: rujukan rentang NJOP bumi resmi (Rp/m²)", "#,##0"),
+        (
+            "Listing jual valid (OK)",
+            f'=COUNTIF(Listing_Jual!N2:N{last_sample_row},"OK")',
+            f"Maks {total_rows:,} baris ({n_kel} kel. × {SAMPLES_PER_KEL} sampel)".replace(",", "."),
+            "#,##0",
+        ),
+        (
+            "Listing sewa valid (OK)",
+            f'=COUNTIF(Sewa_Tahunan!M2:M{last_sample_row},"OK")',
+            f"Maks {total_rows:,} baris ({n_kel} kel. × {SAMPLES_PER_KEL} sampel)".replace(",", "."),
+            "#,##0",
+        ),
+        (
+            "Kelurahan terisi (>=1 jual)",
+            f'=COUNTIF(Progres_267_Kelurahan!F2:F{last_prog_row},">=1")',
+            f"Dari {n_kel} kelurahan DKI (min. 8 kel. untuk Moran's I & LISA)",
+            "#,##0",
+        ),
+        (
+            "Kelurahan lengkap (4 jual + 4 sewa)",
+            f'=COUNTIF(Progres_267_Kelurahan!H2:H{last_prog_row},"Lengkap")',
+            "4 sampel jual valid + 4 sampel sewa valid",
+            "#,##0",
+        ),
+        (
+            "Status Moran's I & LISA",
+            f'=IF(COUNTIF(Progres_267_Kelurahan!F2:F{last_prog_row},">=1")>=8,"Siap aktif (>=8 kel.)","Belum cukup (<8 kel.)")',
+            "Otomatis aktif di dashboard setelah >=8 kelurahan valid",
+            "@",
+        ),
     ]
     for offset, (lbl, formula, note, num_fmt) in enumerate(metrics):
         r = 7 + offset
@@ -164,26 +213,25 @@ def build_panduan_sheet(ws: Any) -> None:
         c3.font = FONT_MUTED
         c3.alignment = ALIGN_LEFT
 
-    # Cara pengisian
-    ws["B15"].value = "LANGKAH PENGISIAN"
-    ws["B15"].font = FONT_SEC
-    ws.row_dimensions[15].height = 22
+    # Cara pakai singkat
+    ws["B13"].value = "CARA PAKAI SINGKAT"
+    ws["B13"].font = FONT_SEC
+    ws.row_dimensions[13].height = 22
 
     steps = [
-        ("1. Mulai dari sheet Listing_Jual & Sewa_Tahunan", "40 kelurahan prioritas sudah disiapkan (3 baris jual + 2 baris sewa per kelurahan). Isi kolom berwarna krem saja."),
-        ("2. Isi angka penuh tanpa titik/Rp", "Contoh harga jual: 2500000000 (Rp2,5 M). Contoh luas bangunan: 120 (m²). Contoh sewa setahun: 120000000."),
-        ("3. Tempel sumber_url & tanggal_catat", "Wajib isi URL iklan/brosur asli agar dapat diaudit, serta tanggal format YYYY-MM-DD (mis. 2026-12-26)."),
-        ("4. Cek kolom status_validasi", "Jika semua syarat terpenuhi, kolom paling kanan otomatis menampilkan OK dan progres di atas bertambah."),
-        ("5. Ekspor ke CSV & dashboard", "Simpan file ke data/user/template_sampel_jakarta.xlsx, lalu jalankan: python data-pipeline/import_excel_to_csv.py"),
-        ("6. Agregasi & perbarui peta", "Jalankan: Rscript data-pipeline/04_aggregate_user_samples.R (atau impor file CSV langsung lewat tab Data di browser)."),
+        ("1. Filter per kota / kecamatan", "Buka sheet Listing_Jual atau Sewa_Tahunan; seluruh 267 kelurahan sudah urut kota → kecamatan → kelurahan (4 baris per kelurahan)."),
+        ("2. Isi kolom input saja", "Isi jenis_properti (dropdown), harga/sewa penuh tanpa titik/Rp (mis. 2500000000), luas m², sumber_nama, sumber_url asli, dan tanggal YYYY-MM-DD."),
+        ("3. Pastikan status = OK", "Kolom harga_per_m2_idr / sewa_per_bulan_idr dan status terhitung otomatis. Cek progres tiap kelurahan di sheet Progres_267_Kelurahan."),
+        ("4. Simpan ke data/user/", "Simpan file ini di data/user/template_sampel_jakarta.xlsx (jangan hapus atau ubah nama header)."),
+        ("5. Konversi & perbarui peta", "Jalankan: python data-pipeline/import_excel_to_csv.py  lalu  Rscript data-pipeline/04_aggregate_user_samples.R (atau impor CSV lewat tab Data)."),
     ]
     for idx, (s_title, s_desc) in enumerate(steps):
-        r = 16 + idx
+        r = 14 + idx
         ws.row_dimensions[r].height = 28
         c1 = ws.cell(row=r, column=2, value=s_title)
         ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=4)
         c2 = ws.cell(row=r, column=3, value=s_desc)
-        c1.fill = FILL_PREFILL
+        c1.fill = FILL_PREFILL_EVEN
         c1.font = FONT_BOLD
         c1.alignment = ALIGN_LEFT_WRAP
         c1.border = BORDER_CELL
@@ -193,332 +241,242 @@ def build_panduan_sheet(ws: Any) -> None:
         c2.border = BORDER_CELL
         ws.cell(row=r, column=4).border = BORDER_CELL
 
-    # Protokol anti-bias
-    ws["B24"].value = "PROTOKOL SAMPLING ANTI-BIAS"
-    ws["B24"].font = FONT_SEC
-    ws.row_dimensions[24].height = 22
-
-    rules = [
-        ("Asking price ≠ harga transaksi", "Seluruh iklan dicatat jujur sebagai harga penawaran (biasanya 5–15% di atas harga deal)."),
-        ("Seragamkan tipe properti", "Utamakan rumah tapak SHM (LB 60–250 m²) atau pisahkan jelas rumah vs apartemen di kolom jenis_properti."),
-        ("Hindari duplikat agen & pancingan", "Jangan catat rumah yang sama dari beberapa agen. Lewati iklan ekstrem/salah ketik (mis. Rp1 juta)."),
-        ("Jendela waktu rapat", "Kumpulkan sampel dalam 1–2 minggu agar perbandingan antar-kelurahan tetap sebanding."),
-    ]
-    for idx, (rt, rd) in enumerate(rules):
-        r = 25 + idx
-        ws.row_dimensions[r].height = 26
-        c1 = ws.cell(row=r, column=2, value=rt)
-        ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=4)
-        c2 = ws.cell(row=r, column=3, value=rd)
-        c1.fill = FILL_WARN
-        c1.font = FONT_BOLD
-        c1.alignment = ALIGN_LEFT_WRAP
-        c1.border = BORDER_CELL
-        c2.fill = FILL_CARD
-        c2.font = FONT_BODY
-        c2.alignment = ALIGN_LEFT_WRAP
-        c2.border = BORDER_CELL
-        ws.cell(row=r, column=4).border = BORDER_CELL
-
-    ws.merge_cells("B30:D30")
-    leg = ws["B30"]
-    leg.value = "Legenda warna sel:   Abu muda = Data referensi otomatis   |   Krem = Kolom yang Anda isi   |   Biru muda = Rumus otomatis (jangan diubah)"
+    ws.merge_cells("B20:D20")
+    leg = ws["B20"]
+    leg.value = "Abu = identitas otomatis | Krem/Putih = kolom input Anda | Biru = rumus otomatis"
     leg.font = FONT_MUTED
     leg.alignment = ALIGN_CENTER
-    ws.row_dimensions[30].height = 22
+    ws.row_dimensions[20].height = 22
 
 
-def build_ref_40_sheet(ws: Any, priority: list[dict[str, str]]) -> None:
-    headers = [
-        "prioritas", "kode_kel", "kelurahan", "kecamatan", "wilayah", "nama_kota",
-        "jarak_scbd_km", "stasiun_terdekat", "moda_stasiun", "jarak_stasiun_km",
-        "target_min_listing", "target_min_sewa", "jual_valid_ok", "sewa_valid_ok", "status_kel",
-    ]
-    widths = [10, 16, 22, 18, 13, 16, 13, 24, 12, 14, 14, 14, 13, 13, 12]
-    style_header_row(ws, headers, widths)
-    ws.auto_filter.ref = f"A1:O{len(priority) + 1}"
+def build_progress_sheet(ws: Any, all_267: list[dict[str, str]], total_rows: int) -> None:
+    last_sample_row = total_rows + 1
+    headers = ["no", "kode_kel", "kelurahan", "kecamatan", "nama_kota", "jual_ok", "sewa_ok", "status"]
+    widths = [6, 16, 24, 20, 20, 11, 11, 13]
+    style_header_row(ws, headers, widths, freeze_cell="A2", last_row=len(all_267) + 1)
 
-    for idx, row in enumerate(priority, start=2):
-        ws.row_dimensions[idx].height = 19
-        vals = [
-            int(row["prioritas"]),
-            row["kode_kel"],
-            row["kelurahan"],
-            row["kecamatan"],
-            row["wilayah"],
-            row["nama_kota"],
-            float(row["jarak_scbd_km"]),
-            row["stasiun_terdekat"],
-            row["moda_stasiun"],
-            float(row["jarak_stasiun_km"]),
-            int(row["target_min_listing"]),
-            int(row["target_min_sewa"]),
-        ]
+    for idx, row in enumerate(all_267, start=1):
+        r = idx + 1
+        ws.row_dimensions[r].height = 19
+        fill_id = FILL_PREFILL_EVEN if idx % 2 == 1 else FILL_PREFILL_ODD
+
+        vals = [idx, row["kode_kel"], row["nama_kel"], row["nama_kec"], row["nama_kota"]]
         for c_idx, v in enumerate(vals, start=1):
-            c = ws.cell(row=idx, column=c_idx, value=v)
-            c.fill = FILL_PREFILL
+            c = ws.cell(row=r, column=c_idx, value=v)
+            c.fill = fill_id
             c.font = FONT_BODY
             c.border = BORDER_CELL
-            c.alignment = ALIGN_CENTER if c_idx in (1, 9, 11, 12) else (ALIGN_RIGHT if c_idx in (7, 10) else ALIGN_LEFT)
-            if c_idx in (7, 10):
-                c.number_format = "0.00"
+            c.alignment = ALIGN_CENTER if c_idx == 1 else ALIGN_LEFT
 
-        cm = ws.cell(row=idx, column=13, value=f'=COUNTIFS(Listing_Jual!$A$2:$A$501,B{idx},Listing_Jual!$P$2:$P$501,"OK")')
-        cn = ws.cell(row=idx, column=14, value=f'=COUNTIFS(Sewa_Tahunan!$A$2:$A$401,B{idx},Sewa_Tahunan!$N$2:$N$401,"OK")')
-        co = ws.cell(row=idx, column=15, value=f'=IF(AND(M{idx}>=K{idx},N{idx}>=L{idx}),"Lengkap",IF(M{idx}+N{idx}>0,"Sebagian","Kosong"))')
-        for c in (cm, cn, co):
+        cf = ws.cell(
+            row=r,
+            column=6,
+            value=f'=COUNTIFS(Listing_Jual!$A$2:$A${last_sample_row},B{r},Listing_Jual!$N$2:$N${last_sample_row},"OK")',
+        )
+        cg = ws.cell(
+            row=r,
+            column=7,
+            value=f'=COUNTIFS(Sewa_Tahunan!$A$2:$A${last_sample_row},B{r},Sewa_Tahunan!$M$2:$M${last_sample_row},"OK")',
+        )
+        ch = ws.cell(
+            row=r,
+            column=8,
+            value=f'=IF(AND(F{r}>={SAMPLES_PER_KEL},G{r}>={SAMPLES_PER_KEL}),"Lengkap",IF(F{r}+G{r}>0,"Sebagian","Kosong"))',
+        )
+        for c in (cf, cg, ch):
             c.fill = FILL_FORMULA
             c.font = FONT_FORMULA
             c.border = BORDER_CELL
             c.alignment = ALIGN_CENTER
-        cm.number_format = "#,##0"
-        cn.number_format = "#,##0"
+        cf.number_format = "#,##0"
+        cg.number_format = "#,##0"
 
-    ws.conditional_formatting.add(f"O2:O{len(priority)+1}", CellIsRule(operator="equal", formula=['"Lengkap"'], fill=FILL_OK))
-    ws.conditional_formatting.add(f"O2:O{len(priority)+1}", CellIsRule(operator="equal", formula=['"Sebagian"'], fill=FILL_WARN))
+    last_prog_row = len(all_267) + 1
+    ws.conditional_formatting.add(f"H2:H{last_prog_row}", CellIsRule(operator="equal", formula=['"Lengkap"'], fill=FILL_OK))
+    ws.conditional_formatting.add(f"H2:H{last_prog_row}", CellIsRule(operator="equal", formula=['"Sebagian"'], fill=FILL_WARN))
 
 
-def build_listing_sheet(ws: Any, priority: list[dict[str, str]]) -> None:
+def build_listing_sheet(ws: Any, all_267: list[dict[str, str]]) -> None:
+    total_rows = len(all_267) * SAMPLES_PER_KEL
+    last_row = total_rows + 1
     headers = [
-        "kode_kel", "kelurahan", "wilayah", "kecamatan", "jenis_properti",
-        "harga_jual_idr", "luas_tanah_m2", "luas_bangunan_m2", "sertifikat",
-        "kondisi", "sumber_nama", "sumber_url", "tanggal_catat", "catatan",
-        "harga_per_m2_idr", "status_validasi",
+        "kode_kel", "kelurahan", "wilayah", "kecamatan", "sampel_ke",
+        "jenis_properti", "harga_jual_idr", "luas_bangunan_m2", "luas_tanah_m2",
+        "sumber_nama", "sumber_url", "tanggal_catat",
+        "harga_per_m2_idr", "status",
     ]
-    widths = [16, 22, 13, 18, 15, 17, 13, 15, 13, 15, 16, 32, 13, 24, 16, 28]
-    style_header_row(ws, headers, widths)
-    max_row = 501
-    ws.auto_filter.ref = f"A1:P{max_row}"
+    widths = [15, 22, 13, 18, 10, 14, 17, 15, 14, 15, 30, 13, 16, 26]
+    style_header_row(ws, headers, widths, freeze_cell="C2", last_row=last_row)
 
-    # Pre-isi 120 baris (3 per kelurahan prioritas)
-    prefill_rows: list[dict[str, str]] = []
-    for p in priority:
-        for _ in range(3):
-            prefill_rows.append(p)
+    r = 2
+    for kel_idx, kel in enumerate(all_267):
+        fill_id = FILL_PREFILL_EVEN if kel_idx % 2 == 0 else FILL_PREFILL_ODD
+        fill_in = FILL_INPUT_EVEN if kel_idx % 2 == 0 else FILL_INPUT_ODD
 
-    for r in range(2, max_row + 1):
-        ws.row_dimensions[r].height = 19
-        p = prefill_rows[r - 2] if (r - 2) < len(prefill_rows) else None
-        if p:
-            vals_ad = [p["kode_kel"], p["kelurahan"], p["wilayah"], p["kecamatan"]]
-            for c_idx, v in enumerate(vals_ad, start=1):
+        for sampel_ke in range(1, SAMPLES_PER_KEL + 1):
+            ws.row_dimensions[r].height = 19
+            border = BORDER_GROUP_END if sampel_ke == SAMPLES_PER_KEL else BORDER_CELL
+
+            # Identitas otomatis (A..E)
+            prefill_vals = [kel["kode_kel"], kel["nama_kel"], kel["wilayah_id"], kel["nama_kec"], sampel_ke]
+            for c_idx, v in enumerate(prefill_vals, start=1):
                 c = ws.cell(row=r, column=c_idx, value=v)
-                c.fill = FILL_PREFILL
+                c.fill = fill_id
                 c.font = FONT_BODY
-                c.alignment = ALIGN_LEFT
-                c.border = BORDER_CELL
-        else:
-            for c_idx in range(1, 5):
+                c.border = border
+                if c_idx == 5:
+                    c.alignment = ALIGN_CENTER
+                    c.number_format = "0"
+                else:
+                    c.alignment = ALIGN_LEFT
+
+            # Kolom input pengguna (F..L)
+            for c_idx in range(6, 13):
                 c = ws.cell(row=r, column=c_idx)
-                c.fill = FILL_INPUT
+                c.fill = fill_in
                 c.font = FONT_BODY
-                c.border = BORDER_CELL
+                c.border = border
+                if c_idx in (7, 8, 9):
+                    c.number_format = "#,##0"
+                    c.alignment = ALIGN_RIGHT
+                elif c_idx == 12:
+                    c.number_format = "yyyy-mm-dd"
+                    c.alignment = ALIGN_CENTER
+                else:
+                    c.alignment = ALIGN_LEFT
 
-        for c_idx in range(5, 15):
-            c = ws.cell(row=r, column=c_idx)
-            c.fill = FILL_INPUT
-            c.font = FONT_BODY
-            c.border = BORDER_CELL
-            if c_idx in (6, 7, 8):
-                c.number_format = "#,##0"
-                c.alignment = ALIGN_RIGHT
-            elif c_idx == 13:
-                c.number_format = "yyyy-mm-dd"
-                c.alignment = ALIGN_CENTER
-            else:
-                c.alignment = ALIGN_LEFT
+            # Rumus otomatis (M..N)
+            cm = ws.cell(
+                row=r,
+                column=13,
+                value=f'=IF(AND(ISNUMBER(G{r}),ISNUMBER(H{r}),H{r}>=10),ROUND(G{r}/H{r},0),"")',
+            )
+            cm.fill = FILL_FORMULA
+            cm.font = FONT_FORMULA
+            cm.number_format = "#,##0"
+            cm.alignment = ALIGN_RIGHT
+            cm.border = border
 
-        co = ws.cell(row=r, column=15, value=f'=IF(AND(ISNUMBER(F{r}),ISNUMBER(H{r}),H{r}>=10),ROUND(F{r}/H{r},0),"")')
-        co.fill = FILL_FORMULA
-        co.font = FONT_FORMULA
-        co.number_format = "#,##0"
-        co.alignment = ALIGN_RIGHT
-        co.border = BORDER_CELL
+            cn = ws.cell(
+                row=r,
+                column=14,
+                value=(
+                    f'=IF(AND(G{r}="",H{r}="",K{r}=""),"",'
+                    f'IF(AND(ISNUMBER(G{r}),G{r}>10000000,ISNUMBER(H{r}),H{r}>=10,LEN(TRIM(K{r}))>5,L{r}<>""),'
+                    f'"OK","Cek: harga>10jt, LB>=10, URL, tgl"))'
+                ),
+            )
+            cn.fill = FILL_FORMULA
+            cn.font = FONT_FORMULA
+            cn.alignment = ALIGN_CENTER
+            cn.border = border
 
-        cp = ws.cell(
-            row=r,
-            column=16,
-            value=(
-                f'=IF(AND(F{r}="",H{r}="",L{r}=""),"",'
-                f'IF(AND(ISNUMBER(F{r}),F{r}>10000000,ISNUMBER(H{r}),H{r}>=10,LEN(TRIM(L{r}))>5,M{r}<>""),'
-                f'"OK","Cek: harga>10jt, LB>=10, URL, tgl"))'
-            ),
-        )
-        cp.fill = FILL_FORMULA
-        cp.font = FONT_FORMULA
-        cp.alignment = ALIGN_CENTER
-        cp.border = BORDER_CELL
+            r += 1
 
-    add_list_validation(ws, f"C2:C{max_row}", WILAYAH_CODES)
-    add_list_validation(ws, f"E2:E{max_row}", "rumah,apartemen,tanah")
-    add_list_validation(ws, f"I2:I{max_row}", "SHM,HGB,Strata Title,AJB,Girik")
-    add_list_validation(ws, f"J2:J{max_row}", "baru,siap_huni,butuh_renovasi,kavling")
-
-    ws.conditional_formatting.add(f"P2:P{max_row}", CellIsRule(operator="equal", formula=['"OK"'], fill=FILL_OK))
-    ws.conditional_formatting.add(f"P2:P{max_row}", CellIsRule(operator="equal", formula=['"Cek: harga>10jt, LB>=10, URL, tgl"'], fill=FILL_ERR))
+    add_list_validation(ws, f"F2:F{last_row}", "rumah,apartemen,tanah")
+    ws.conditional_formatting.add(f"N2:N{last_row}", CellIsRule(operator="equal", formula=['"OK"'], fill=FILL_OK))
+    ws.conditional_formatting.add(
+        f"N2:N{last_row}",
+        CellIsRule(operator="equal", formula=['"Cek: harga>10jt, LB>=10, URL, tgl"'], fill=FILL_ERR),
+    )
 
 
-def build_sewa_sheet(ws: Any, priority: list[dict[str, str]]) -> None:
+def build_sewa_sheet(ws: Any, all_267: list[dict[str, str]]) -> None:
+    total_rows = len(all_267) * SAMPLES_PER_KEL
+    last_row = total_rows + 1
     headers = [
-        "kode_kel", "kelurahan", "wilayah", "kecamatan", "jenis_properti",
-        "sewa_tahunan_idr", "luas_bangunan_m2", "furnish", "sumber_nama",
-        "sumber_url", "tanggal_catat", "catatan",
-        "sewa_per_bulan_idr", "status_validasi",
+        "kode_kel", "kelurahan", "wilayah", "kecamatan", "sampel_ke",
+        "jenis_properti", "sewa_tahunan_idr", "luas_bangunan_m2",
+        "sumber_nama", "sumber_url", "tanggal_catat",
+        "sewa_per_bulan_idr", "status",
     ]
-    widths = [16, 22, 13, 18, 15, 17, 15, 15, 16, 32, 13, 24, 16, 28]
-    style_header_row(ws, headers, widths)
-    max_row = 401
-    ws.auto_filter.ref = f"A1:N{max_row}"
+    widths = [15, 22, 13, 18, 10, 14, 17, 15, 15, 30, 13, 16, 26]
+    style_header_row(ws, headers, widths, freeze_cell="C2", last_row=last_row)
 
-    prefill_rows: list[dict[str, str]] = []
-    for p in priority:
-        for _ in range(2):
-            prefill_rows.append(p)
+    r = 2
+    for kel_idx, kel in enumerate(all_267):
+        fill_id = FILL_PREFILL_EVEN if kel_idx % 2 == 0 else FILL_PREFILL_ODD
+        fill_in = FILL_INPUT_EVEN if kel_idx % 2 == 0 else FILL_INPUT_ODD
 
-    for r in range(2, max_row + 1):
-        ws.row_dimensions[r].height = 19
-        p = prefill_rows[r - 2] if (r - 2) < len(prefill_rows) else None
-        if p:
-            vals_ad = [p["kode_kel"], p["kelurahan"], p["wilayah"], p["kecamatan"]]
-            for c_idx, v in enumerate(vals_ad, start=1):
+        for sampel_ke in range(1, SAMPLES_PER_KEL + 1):
+            ws.row_dimensions[r].height = 19
+            border = BORDER_GROUP_END if sampel_ke == SAMPLES_PER_KEL else BORDER_CELL
+
+            # Identitas otomatis (A..E)
+            prefill_vals = [kel["kode_kel"], kel["nama_kel"], kel["wilayah_id"], kel["nama_kec"], sampel_ke]
+            for c_idx, v in enumerate(prefill_vals, start=1):
                 c = ws.cell(row=r, column=c_idx, value=v)
-                c.fill = FILL_PREFILL
+                c.fill = fill_id
                 c.font = FONT_BODY
-                c.alignment = ALIGN_LEFT
-                c.border = BORDER_CELL
-        else:
-            for c_idx in range(1, 5):
+                c.border = border
+                if c_idx == 5:
+                    c.alignment = ALIGN_CENTER
+                    c.number_format = "0"
+                else:
+                    c.alignment = ALIGN_LEFT
+
+            # Kolom input pengguna (F..K)
+            for c_idx in range(6, 12):
                 c = ws.cell(row=r, column=c_idx)
-                c.fill = FILL_INPUT
+                c.fill = fill_in
                 c.font = FONT_BODY
-                c.border = BORDER_CELL
+                c.border = border
+                if c_idx in (7, 8):
+                    c.number_format = "#,##0"
+                    c.alignment = ALIGN_RIGHT
+                elif c_idx == 11:
+                    c.number_format = "yyyy-mm-dd"
+                    c.alignment = ALIGN_CENTER
+                else:
+                    c.alignment = ALIGN_LEFT
 
-        for c_idx in range(5, 13):
-            c = ws.cell(row=r, column=c_idx)
-            c.fill = FILL_INPUT
-            c.font = FONT_BODY
-            c.border = BORDER_CELL
-            if c_idx in (6, 7):
-                c.number_format = "#,##0"
-                c.alignment = ALIGN_RIGHT
-            elif c_idx == 11:
-                c.number_format = "yyyy-mm-dd"
-                c.alignment = ALIGN_CENTER
-            else:
-                c.alignment = ALIGN_LEFT
+            # Rumus otomatis (L..M)
+            cl = ws.cell(row=r, column=12, value=f'=IF(ISNUMBER(G{r}),ROUND(G{r}/12,0),"")')
+            cl.fill = FILL_FORMULA
+            cl.font = FONT_FORMULA
+            cl.number_format = "#,##0"
+            cl.alignment = ALIGN_RIGHT
+            cl.border = border
 
-        cm = ws.cell(row=r, column=13, value=f'=IF(ISNUMBER(F{r}),ROUND(F{r}/12,0),"")')
-        cm.fill = FILL_FORMULA
-        cm.font = FONT_FORMULA
-        cm.number_format = "#,##0"
-        cm.alignment = ALIGN_RIGHT
-        cm.border = BORDER_CELL
+            cm = ws.cell(
+                row=r,
+                column=13,
+                value=(
+                    f'=IF(AND(G{r}="",H{r}="",J{r}=""),"",'
+                    f'IF(AND(ISNUMBER(G{r}),G{r}>1000000,ISNUMBER(H{r}),H{r}>=10,LEN(TRIM(J{r}))>5,K{r}<>""),'
+                    f'"OK","Cek: sewa>1jt, LB>=10, URL, tgl"))'
+                ),
+            )
+            cm.fill = FILL_FORMULA
+            cm.font = FONT_FORMULA
+            cm.alignment = ALIGN_CENTER
+            cm.border = border
 
-        cn = ws.cell(
-            row=r,
-            column=14,
-            value=(
-                f'=IF(AND(F{r}="",G{r}="",J{r}=""),"",'
-                f'IF(AND(ISNUMBER(F{r}),F{r}>1000000,ISNUMBER(G{r}),G{r}>=10,LEN(TRIM(J{r}))>5,K{r}<>""),'
-                f'"OK","Cek: sewa>1jt, LB>=10, URL, tgl"))'
-            ),
-        )
-        cn.fill = FILL_FORMULA
-        cn.font = FONT_FORMULA
-        cn.alignment = ALIGN_CENTER
-        cn.border = BORDER_CELL
+            r += 1
 
-    add_list_validation(ws, f"C2:C{max_row}", WILAYAH_CODES)
-    add_list_validation(ws, f"E2:E{max_row}", "rumah,apartemen,tanah")
-    add_list_validation(ws, f"H2:H{max_row}", "unfurnished,semi_furnished,full_furnished")
-
-    ws.conditional_formatting.add(f"N2:N{max_row}", CellIsRule(operator="equal", formula=['"OK"'], fill=FILL_OK))
-    ws.conditional_formatting.add(f"N2:N{max_row}", CellIsRule(operator="equal", formula=['"Cek: sewa>1jt, LB>=10, URL, tgl"'], fill=FILL_ERR))
-
-
-def build_njop_sheet(ws: Any, priority: list[dict[str, str]]) -> None:
-    headers = [
-        "kode_kel", "kelurahan", "wilayah", "kecamatan",
-        "njop_bumi_min_idr_m2", "njop_bumi_max_idr_m2", "tahun_njop",
-        "sumber_resmi", "sumber_url", "tanggal_catat",
-    ]
-    widths = [16, 22, 13, 18, 20, 20, 12, 20, 32, 13]
-    style_header_row(ws, headers, widths)
-    max_row = 201
-    ws.auto_filter.ref = f"A1:J{max_row}"
-
-    for r in range(2, max_row + 1):
-        ws.row_dimensions[r].height = 19
-        p = priority[r - 2] if (r - 2) < len(priority) else None
-        if p:
-            for c_idx, v in enumerate([p["kode_kel"], p["kelurahan"], p["wilayah"], p["kecamatan"]], start=1):
-                c = ws.cell(row=r, column=c_idx, value=v)
-                c.fill = FILL_PREFILL
-                c.font = FONT_BODY
-                c.alignment = ALIGN_LEFT
-                c.border = BORDER_CELL
-        else:
-            for c_idx in range(1, 5):
-                c = ws.cell(row=r, column=c_idx)
-                c.fill = FILL_INPUT
-                c.font = FONT_BODY
-                c.border = BORDER_CELL
-
-        for c_idx in range(5, 11):
-            c = ws.cell(row=r, column=c_idx)
-            c.fill = FILL_INPUT
-            c.font = FONT_BODY
-            c.border = BORDER_CELL
-            if c_idx in (5, 6):
-                c.number_format = "#,##0"
-                c.alignment = ALIGN_RIGHT
-            elif c_idx == 7:
-                c.number_format = "0"
-                c.alignment = ALIGN_CENTER
-            elif c_idx == 10:
-                c.number_format = "yyyy-mm-dd"
-                c.alignment = ALIGN_CENTER
-            else:
-                c.alignment = ALIGN_LEFT
-
-    add_list_validation(ws, f"C2:C{max_row}", WILAYAH_CODES)
-
-
-def build_all_267_sheet(ws: Any, all_267: list[dict[str, str]]) -> None:
-    headers = ["kode_kel", "nama_kel", "nama_kec", "wilayah_id", "nama_kota"]
-    widths = [16, 26, 22, 14, 22]
-    style_header_row(ws, headers, widths)
-    ws.auto_filter.ref = f"A1:E{len(all_267) + 1}"
-
-    for idx, row in enumerate(all_267, start=2):
-        ws.row_dimensions[idx].height = 18
-        for c_idx, key in enumerate(headers, start=1):
-            c = ws.cell(row=idx, column=c_idx, value=row[key])
-            c.fill = FILL_PREFILL if idx % 2 == 0 else FILL_CARD
-            c.font = FONT_BODY
-            c.alignment = ALIGN_LEFT
-            c.border = BORDER_CELL
+    add_list_validation(ws, f"F2:F{last_row}", "rumah,apartemen,tanah")
+    ws.conditional_formatting.add(f"M2:M{last_row}", CellIsRule(operator="equal", formula=['"OK"'], fill=FILL_OK))
+    ws.conditional_formatting.add(
+        f"M2:M{last_row}",
+        CellIsRule(operator="equal", formula=['"Cek: sewa>1jt, LB>=10, URL, tgl"'], fill=FILL_ERR),
+    )
 
 
 def main() -> None:
-    priority = load_priority_40()
     all_267 = load_all_267()
+    total_rows = len(all_267) * SAMPLES_PER_KEL
 
     wb = Workbook()
     ws_panduan = wb.active
     ws_panduan.title = "Panduan"
-    ws_ref = wb.create_sheet("Referensi_40_Kelurahan")
+    ws_prog = wb.create_sheet("Progres_267_Kelurahan")
     ws_jual = wb.create_sheet("Listing_Jual")
     ws_sewa = wb.create_sheet("Sewa_Tahunan")
-    ws_njop = wb.create_sheet("NJOP_Opsional")
-    ws_all = wb.create_sheet("Daftar_267_Kelurahan")
 
-    build_panduan_sheet(ws_panduan)
-    build_ref_40_sheet(ws_ref, priority)
-    build_listing_sheet(ws_jual, priority)
-    build_sewa_sheet(ws_sewa, priority)
-    build_njop_sheet(ws_njop, priority)
-    build_all_267_sheet(ws_all, all_267)
+    build_panduan_sheet(ws_panduan, len(all_267), total_rows)
+    build_progress_sheet(ws_prog, all_267, total_rows)
+    build_listing_sheet(ws_jual, all_267)
+    build_sewa_sheet(ws_sewa, all_267)
 
     # Paksa kalkulasi ulang saat dibuka di Excel / Google Sheets
     wb.calculation.calcMode = "auto"
@@ -526,7 +484,10 @@ def main() -> None:
 
     OUT_XLSX.parent.mkdir(parents=True, exist_ok=True)
     wb.save(OUT_XLSX)
-    print(f"OK: {OUT_XLSX} ({OUT_XLSX.stat().st_size / 1024:.1f} KB, 6 sheet, 40 prioritas, 267 kelurahan)")
+    print(
+        f"OK: {OUT_XLSX} ({OUT_XLSX.stat().st_size / 1024:.1f} KB, 4 sheet, "
+        f"{len(all_267)} kelurahan × {SAMPLES_PER_KEL} sampel = {total_rows} baris/sheet)"
+    )
 
 
 if __name__ == "__main__":

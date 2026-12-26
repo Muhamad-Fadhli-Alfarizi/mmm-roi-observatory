@@ -391,12 +391,15 @@ export function renderJakartaSummaryView(container, market, benchmarks, regionMe
   container.querySelector('#btn-try-demo')?.addEventListener('click', () => onToggleDemo?.());
 }
 
-/** Detail kelurahan terpilih + foto ikonik WebP 16:9 / SVG fallback + akses transit & fasilitas + Nearby Comps. */
+/** Detail kelurahan terpilih + ilustrasi arsitektural WebP 16:9 / SVG fallback + akses transit & fasilitas + Nearby Comps. */
 export function renderKelurahanDetailView(container, item, swItem, lisaItem, mediaItem, transitItem, amenityItem, demoKota, jktAvg, allKelMap, { onClose, onSelectNeighbor, onCalcHere, onOpenSources, spatialWeights = null, transitAccess = null, amenitiesData = null }) {
+  const creditLabel = mediaItem ? `${mediaItem.pembuat} · ${mediaItem.lisensi}` : '';
   const photoHtml = mediaItem
     ? `<div class="hero-photo" style="background:${mediaItem.warna_dominan || 'var(--bg-2)'};">
         <img src="${mediaItem.path}" alt="${mediaItem.keterangan}" loading="lazy" decoding="async" />
-        <a class="photo-credit" href="${mediaItem.sumber_url}" target="_blank" rel="noopener noreferrer">${mediaItem.pembuat} · ${mediaItem.lisensi}</a>
+        ${mediaItem.sumber_url
+          ? `<a class="photo-credit" href="${mediaItem.sumber_url}" target="_blank" rel="noopener noreferrer">${creditLabel}</a>`
+          : `<span class="photo-credit" title="${mediaItem.keterangan}">${creditLabel}</span>`}
       </div>`
     : `<div class="hero-photo">${skylineFallbackHtml(item.nama_kec)}</div>`;
 
@@ -694,7 +697,7 @@ export function renderDataTabContent(market, benchmarks, regionMetrics, spatialA
       ['NJOP / ZNT (Bapenda & ATR/BPN)', 'Belum ada API publik per kelurahan', 'Input manual via njop_wilayah.csv'],
       ['LPS Penjaminan', `Des 2026–Jan 2027 · Nasional (${fmtPct(bm.acuan_suku_bunga.deposito_lps.nilai_pct, 2)})`, `${bm.acuan_suku_bunga.deposito_lps.metadata.tanggal_pengambilan} · Batas atas penjaminan`],
       ['Yahoo Finance', '5 thn · IHSG & Emas IDR/g', `${bm.metadata.tanggal_pengambilan} · Tanpa dividen / spread ritel`],
-      ['Wikimedia Commons', `Fase 1 · ${mediaMeta?.cakupan_fase_1 || '10 kelurahan'}`, `${mediaMeta?.tanggal_pengambilan || tgl} · Lisensi bebas terverifikasi`],
+      ['Ilustrasi Wilayah (AI · Nano Banana)', `${mediaMeta?.cakupan || '15/44 kecamatan (94/267 kel.)'}`, `${mediaMeta?.tanggal_pengambilan || tgl} · Ilustrasi konseptual malam (bukan foto asli); sisanya fallback SVG`],
     ];
     srcTbody.innerHTML = rows.map(([nm, per, note]) => `<tr>
       <td><strong style="color:var(--text-1);font-weight:500;">${nm}</strong><div style="font-size:10.5px;color:var(--text-3);">${per}</div></td>

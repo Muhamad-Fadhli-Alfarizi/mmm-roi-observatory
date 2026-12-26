@@ -33,6 +33,16 @@ SEWA_COLS = [
     "sumber_url", "tanggal_catat", "catatan",
 ]
 
+REQUIRED_LISTING_COLS = [
+    "kode_kel", "kelurahan", "wilayah", "kecamatan", "jenis_properti",
+    "harga_jual_idr", "luas_bangunan_m2", "sumber_nama", "sumber_url", "tanggal_catat",
+]
+
+REQUIRED_SEWA_COLS = [
+    "kode_kel", "kelurahan", "wilayah", "kecamatan", "jenis_properti",
+    "sewa_tahunan_idr", "luas_bangunan_m2", "sumber_nama", "sumber_url", "tanggal_catat",
+]
+
 NJOP_COLS = [
     "kode_kel", "kelurahan", "wilayah", "kecamatan",
     "njop_bumi_min_idr_m2", "njop_bumi_max_idr_m2", "tahun_njop",
@@ -57,12 +67,14 @@ def extract_sheet(
     cols: list[str],
     required_numeric_col: str,
     dedupe_cols: list[str],
+    required_cols: list[str] | None = None,
 ) -> tuple[list[dict[str, str]], int, set[str]]:
     headers = [fmt_cell(ws.cell(row=1, column=c).value) for c in range(1, ws.max_column + 1)]
     col_idx = {h: i + 1 for i, h in enumerate(headers) if h}
-    missing = [c for c in cols if c not in col_idx]
+    req = required_cols if required_cols is not None else cols
+    missing = [c for c in req if c not in col_idx]
     if missing:
-        raise ValueError(f"Sheet '{ws.title}' kekurangan kolom: {missing}")
+        raise ValueError(f"Sheet '{ws.title}' kekurangan kolom wajib: {missing}")
 
     rows: list[dict[str, str]] = []
     seen: set[tuple[str, ...]] = set()
@@ -70,7 +82,10 @@ def extract_sheet(
     kels: set[str] = set()
 
     for r in range(2, ws.max_row + 1):
-        rec = {c: fmt_cell(ws.cell(row=r, column=col_idx[c]).value) for c in cols}
+        rec = {
+            c: (fmt_cell(ws.cell(row=r, column=col_idx[c]).value) if c in col_idx else "")
+            for c in cols
+        }
         if not rec.get(required_numeric_col):
             continue
         key = tuple(rec.get(c, "").lower() for c in dedupe_cols)
@@ -110,19 +125,24 @@ def main() -> None:
         LISTING_COLS,
         "harga_jual_idr",
         ["kode_kel", "harga_jual_idr", "luas_bangunan_m2", "sumber_url"],
+        required_cols=REQUIRED_LISTING_COLS,
     )
     sewa_rows, sewa_dup, sewa_kels = extract_sheet(
         wb["Sewa_Tahunan"],
         SEWA_COLS,
         "sewa_tahunan_idr",
         ["kode_kel", "sewa_tahunan_idr", "luas_bangunan_m2", "sumber_url"],
+        required_cols=REQUIRED_SEWA_COLS,
     )
-    njop_rows, njop_dup, _ = extract_sheet(
-        wb["NJOP_Opsional"],
-        NJOP_COLS,
-        "njop_bumi_min_idr_m2",
-        ["kode_kel", "njop_bumi_min_idr_m2", "njop_bumi_max_idr_m2", "tahun_njop"],
-    )
+    if "NJOP_Opsional" in wb.sheetnames:
+        njop_rows, njop_dup, _ = extract_sheet(
+            wb["NJOP_Opsional"],
+            NJOP_COLS,
+            "njop_bumi_min_idr_m2",
+            ["kode_kel", "njop_bumi_min_idr_m2", "njop_bumi_max_idr_m2", "tahun_njop"],
+        )
+    else:
+        njop_rows, njop_dup = [], 0
 
     write_csv(out_dir / "listing_samples.csv", LISTING_COLS, jual_rows)
     write_csv(out_dir / "rental_samples.csv", SEWA_COLS, sewa_rows)
