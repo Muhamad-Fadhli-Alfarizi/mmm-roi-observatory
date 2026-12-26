@@ -2,38 +2,7 @@
    COMPONENTS — CITY LIGHT (Hairline 1px, tenang, bersih, nol AI slop)
    ========================================================================== */
 
-/* ---------- 1. Top Bar (44px) ---------- */
-.topbar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  height: var(--topbar-h);
-  padding: 0 14px;
-  background: var(--bg-0);
-  border-bottom: 1px solid var(--line);
-  position: relative;
-  z-index: 50;
-}
-
-.wordmark-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-14);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text-1);
-  white-space: nowrap;
-}
-
+/* ---------- 1. Pencarian ---------- */
 .wordmark-dot {
   width: 8px;
   height: 8px;
@@ -56,7 +25,6 @@
   line-height: 1;
 }
 
-/* Search autocomplete di tengah topbar */
 .search-shell {
   position: relative;
   width: 100%;
@@ -176,43 +144,11 @@
 }
 
 /* Top bar tombol kanan */
-.topbar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: var(--bg-1);
-  color: var(--text-2);
-  font-size: var(--fs-12);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: border-color var(--dur-hover) var(--ease-city),
-              color var(--dur-hover) var(--ease-city),
-              background-color var(--dur-hover) var(--ease-city);
-}
-
-.topbar-btn:hover {
-  border-color: var(--text-3);
-  color: var(--text-1);
-  background: var(--bg-2);
-}
-
-.topbar-btn[aria-expanded="true"] {
-  border-color: var(--lamp);
-  color: var(--lamp);
-  background: var(--lamp-soft);
-}
 
 /* ---------- 2. Popover "Sumber & catatan" ---------- */
 .info-popover {
   position: fixed;
-  top: calc(var(--topbar-h) + 8px);
-  right: 14px;
   width: min(460px, calc(100vw - 28px));
-  max-height: calc(100dvh - var(--topbar-h) - 24px);
   overflow-y: auto;
   border-radius: var(--radius-panel);
   border: 1px solid var(--line-strong);
@@ -284,66 +220,11 @@
   cursor: pointer;
 }
 
-.map-ctrl-tl {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.map-ctrl-bl {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line-strong);
-  background: rgba(13, 20, 36, 0.92);
-  box-shadow: var(--surface-hi);
-  font-size: var(--fs-11);
-  color: var(--text-2);
-}
-
 .legend-artery-line {
   display: inline-block;
   width: 12px;
   height: 0;
   border-top: 1.5px solid rgba(196, 206, 226, 0.42);
-}
-
-.map-ctrl-br {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.map-dev-watermark {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 20;
-  padding: 4px 8px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--lamp);
-  background: rgba(7, 11, 20, 0.9);
-  color: var(--lamp-hot);
-  font-family: var(--font-mono);
-  font-size: var(--fs-11);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  pointer-events: none;
 }
 
 .legend-ramp {
@@ -357,13 +238,6 @@
   width: 14px;
   height: 8px;
   border-radius: 1px;
-}
-
-.legend-lisa-list {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .legend-dot {
@@ -401,11 +275,6 @@
   font-weight: 600;
 }
 
-.map-tooltip-meta {
-  font-size: var(--fs-11);
-  color: var(--text-3);
-}
-
 .map-tooltip-val {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -424,14 +293,6 @@
   background: rgba(13, 20, 36, 0.94);
   box-shadow: var(--surface-hi);
   gap: 2px;
-}
-
-.seg-divider {
-  width: 1px;
-  align-self: stretch;
-  margin: 4px 2px;
-  background: var(--line-strong);
-  flex-shrink: 0;
 }
 
 .seg-btn {
@@ -538,47 +399,6 @@
   }
 }
 
-.panel-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-0);
-  flex-shrink: 0;
-}
-
-.panel-tab {
-  height: 30px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-ctrl);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-13);
-  font-weight: 500;
-  transition: background-color var(--dur-hover) var(--ease-city),
-              color var(--dur-hover) var(--ease-city),
-              border-color var(--dur-hover) var(--ease-city);
-}
-
-.panel-tab:hover {
-  color: var(--text-1);
-  background: var(--bg-1);
-}
-
-.panel-tab[aria-selected="true"] {
-  background: var(--bg-1);
-  border-color: var(--line-strong);
-  color: var(--text-1);
-  font-weight: 600;
-  box-shadow: var(--surface-hi), inset 0 -2px 0 var(--lamp);
-}
-
-.panel-view {
-  display: flex;
-  flex-direction: column;
-}
-
 .panel-sec {
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
@@ -586,22 +406,6 @@
 
 .panel-sec:last-child {
   border-bottom: 0;
-}
-
-.sec-label {
-  font-size: var(--fs-11);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-}
-
-.sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
 }
 
 /* ---------- 5. Buttons Umum ---------- */
@@ -687,86 +491,6 @@
 }
 
 /* ---------- 6. Foto Ikonik 16:9 & Detail Kelurahan ---------- */
-.hero-photo {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: var(--bg-2);
-  border-bottom: 1px solid var(--line);
-}
-
-.hero-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  opacity: 0;
-  transition: opacity var(--dur-panel) var(--ease-city);
-}
-
-.hero-photo img.is-loaded {
-  opacity: 1;
-}
-
-.photo-credit {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  max-width: calc(100% - 16px);
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(7, 11, 20, 0.78);
-  color: var(--text-2);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.photo-credit:hover {
-  color: var(--text-1);
-}
-
-.photo-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: var(--bg-2);
-  color: var(--text-3);
-}
-
-.photo-fallback-label {
-  font-size: var(--fs-11);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-.kel-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.kel-title {
-  font-size: var(--fs-28);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--text-1);
-}
-
-.kel-sub {
-  font-size: var(--fs-13);
-  color: var(--text-2);
-  margin-top: 4px;
-}
 
 /* Metric Grid Hairline 2x2 */
 .metric-grid-2 {
@@ -789,18 +513,6 @@
 
 .metric-cell:hover {
   background: rgba(20, 29, 51, 0.55);
-}
-
-.metric-scope {
-  align-self: flex-start;
-  padding: 1px 5px;
-  margin-bottom: 1px;
-  border-radius: 3px;
-  border: 1px solid rgba(36, 48, 77, 0.78);
-  background: var(--bg-0);
-  font-size: 10px;
-  color: var(--text-3);
-  line-height: 1.3;
 }
 
 .metric-label {
@@ -829,21 +541,11 @@
   color: var(--cyan);
 }
 
-.metric-val.is-empty {
-  color: var(--text-3);
-  font-size: var(--fs-14);
-  font-weight: 500;
-}
-
 .metric-delta {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-11);
   color: var(--text-3);
-}
-
-.metric-delta.is-pos {
-  color: var(--lamp);
 }
 
 .metric-delta.is-neg {
@@ -913,12 +615,6 @@
   color: var(--cyan);
 }
 
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
@@ -953,17 +649,6 @@
 }
 
 /* ---------- 7. Kalkulator Padat (Sticky Result + 2-Col Input) ---------- */
-.calc-summary {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding: 12px 16px;
-  background: var(--bg-1);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
 .calc-kpis {
   display: grid;
@@ -1060,36 +745,6 @@
 .field select option {
   background: var(--bg-1);
   color: var(--text-1);
-}
-
-.cost-details {
-  border-top: 1px solid var(--line);
-}
-
-.cost-details summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  font-size: var(--fs-12);
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.cost-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.cost-details summary::after {
-  content: '+';
-  font-family: var(--font-mono);
-  color: var(--text-3);
-}
-
-.cost-details[open] summary::after {
-  content: '−';
 }
 
 .cost-rows {
@@ -1223,44 +878,12 @@
 
 /* ---------- 12. Mobile Adjustments ---------- */
 @media (max-width: 1023px) {
-  .topbar {
-    padding: 0 10px;
-    gap: 8px;
-  }
-
   .search-shell {
     max-width: none;
   }
 
   .search-kbd {
     display: none;
-  }
-
-  .topbar-btn-label {
-    display: none;
-  }
-
-  .map-ctrl-tl {
-    top: 8px;
-    left: 8px;
-  }
-
-  .map-ctrl-bl {
-    left: 8px;
-    bottom: 10px;
-    padding: 4px 7px;
-    gap: 6px;
-    max-width: calc(100vw - 196px);
-  }
-
-  .map-ctrl-bl .legend-ramp {
-    width: 66px;
-  }
-
-  .map-ctrl-br {
-    right: 8px;
-    bottom: 10px;
-    gap: 4px;
   }
 
   .map-btn-label {
@@ -1273,62 +896,14 @@
   }
 }
 
-.mc-stats-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
-  line-height: 1.25;
-}
-.mc-stats-row span:nth-child(1) { color: var(--cyan); text-align: left; }
-.mc-stats-row span:nth-child(2) { color: var(--lamp); text-align: center; }
-.mc-stats-row span:nth-child(3) { color: var(--lamp-hot); text-align: right; }
-
 /* ==========================================================================
    P1–P4 REFINEMENTS (Legend, Onboarding, IHPR Hover, Affix, Validation, A11y)
    ========================================================================== */
 
 /* P1: Legend dimmed / range / transit swatch */
-.legend-muted-wrap,
-.legend-neg-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
 
 .legend-ramp.is-muted {
   opacity: 0.36;
-}
-
-.legend-empty-tag {
-  color: var(--text-3);
-  font-size: 10.5px;
-  padding-left: 6px;
-  border-left: 1px solid var(--line);
-}
-
-.legend-range {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-1);
-  font-size: 10.5px;
-}
-
-.legend-neg-lbl {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--cyan);
-  font-size: 10.5px;
-}
-
-.legend-sep {
-  width: 1px;
-  height: 12px;
-  background: var(--line);
-  margin: 0 2px;
 }
 
 .legend-dot i.legend-transit-line {
@@ -1346,36 +921,6 @@
 }
 
 /* P4.1: Onboarding dismissible pill */
-.onboard-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 6px 0 10px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: rgba(13, 20, 36, 0.94);
-  color: var(--text-2);
-  font-size: var(--fs-11);
-  white-space: nowrap;
-}
-
-.onboard-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-3);
-}
-
-.onboard-close:hover {
-  background: var(--bg-2);
-  color: var(--text-1);
-}
 
 /* P2: Inline link, empty hint & subtle rank skeleton */
 
@@ -1398,27 +943,6 @@
   color: var(--text-2);
   margin-bottom: 10px;
 }
-
-.rank-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.skeleton-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.skeleton-row:last-child {
-  border-bottom: 0;
-}
-
-.skeleton-line.w-50 { width: 50%; }
-.skeleton-line.w-20 { width: 20%; }
 
 /* P2.3: Interactive IHPR chart legend & hover tooltip */
 .ihpr-legend {
@@ -1533,12 +1057,6 @@
   border-radius: 0 4px 4px 0;
 }
 
-.calc-result-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 .mc-legend {
   display: flex;
   align-items: center;
@@ -1577,12 +1095,6 @@
 .mc-nsim {
   margin-left: auto;
   font-family: var(--font-mono);
-}
-
-.seg-inline .seg-btn {
-  height: 22px;
-  padding: 0 8px;
-  font-size: 11px;
 }
 
 .input-affix {
@@ -1680,55 +1192,19 @@
 
 /* P4.4: Target sentuh >= 44px di mobile */
 @media (max-width: 1023px) {
-  .onboard-pill {
-    display: none;
-  }
-
-  .legend-range,
-  .legend-sep,
-  .legend-empty-tag {
-    display: none;
-  }
-
-  .map-ctrl-bl {
-    max-width: calc(100vw - 216px);
-  }
-
-  .panel-tab {
-    min-height: 44px;
-  }
 
   .sheet-handle {
     min-height: 24px;
     padding: 8px 0;
   }
 
-  .topbar-btn,
+
   .map-btn {
     min-height: 36px;
   }
 }
 
 /* M5 & U1-U3: Scale bar, Exit DATA UJI, demo button, inline details, mobile touch targets */
-.dev-exit-btn {
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: var(--bg-1);
-  color: var(--text-2);
-  font-size: 10.5px;
-  font-weight: 500;
-}
-
-.dev-exit-btn:hover {
-  border-color: var(--lamp);
-  color: var(--text-1);
-}
-
-.demo-optin-row {
-  margin-bottom: 10px;
-}
 
 .map-scale-bar {
   position: absolute;
@@ -1755,80 +1231,9 @@
   text-shadow: 0 1px 2px rgba(7, 11, 20, 0.9);
 }
 
-.inline-details {
-  border-top: 1px dashed var(--line);
-  padding-top: 8px;
-}
-
-.inline-details summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--fs-11);
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.inline-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.inline-details summary::after {
-  content: '+';
-  font-family: var(--font-mono);
-  color: var(--text-3);
-}
-
-.inline-details[open] summary::after {
-  content: '−';
-}
-
 /* Opsi A: Bar chip 5 kota administrasi tanpa teks menempel di peta */
-.city-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: nowrap;
-}
-
-.city-chip {
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  background: rgba(13, 20, 36, 0.88);
-  color: var(--text-3);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  transition: border-color var(--dur-hover) var(--ease-city),
-              color var(--dur-hover) var(--ease-city),
-              background-color var(--dur-hover) var(--ease-city);
-}
-
-.city-chip:hover {
-  border-color: var(--text-2);
-  color: var(--text-1);
-  background: var(--bg-2);
-}
-
-.city-chip.is-active {
-  border-color: var(--lamp);
-  color: var(--lamp);
-  background: var(--lamp-soft);
-}
 
 /* Part B: Target keputusan & Perbandingan A vs B */
-.decision-targets {
-  padding: 7px 9px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: var(--bg-0);
-  font-size: 11px;
-}
 
 .dt-head {
   font-weight: 600;
@@ -1985,57 +1390,6 @@
   font-weight: 500;
 }
 
-.screener-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.screener-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--text-2);
-}
-
-.screener-count {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--lamp);
-}
-
-.station-banner {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: rgba(255, 181, 71, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.station-banner-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.station-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-1);
-  line-height: 1.25;
-}
-
-.station-sub {
-  font-size: 11.5px;
-  color: var(--text-2);
-  margin-top: 2px;
-}
-
 .search-opt-badge {
   display: inline-flex;
   align-items: center;
@@ -2052,73 +1406,7 @@
   vertical-align: middle;
 }
 
-.comps-table {
-  margin-top: 4px;
-}
-
-.comps-row {
-  cursor: pointer;
-  transition: background-color var(--dur-hover) var(--ease-city);
-}
-
-.comps-row:hover {
-  background: var(--bg-2);
-}
-
-.comps-row td {
-  padding: 5px 4px;
-  font-size: 11px;
-}
-
-.comps-row td:first-child {
-  color: var(--text-1);
-  font-weight: 500;
-  border-left: 2px solid transparent;
-  padding-left: 6px;
-  max-width: 118px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: border-left-color var(--dur-hover) var(--ease-city), color var(--dur-hover) var(--ease-city);
-}
-
-.comps-row:hover td:first-child {
-  border-left-color: var(--lamp);
-  color: var(--lamp-hot);
-}
-
 @media (max-width: 1023px) {
-  .city-bar {
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .city-bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .city-chip {
-    height: 28px;
-    padding: 0 8px;
-    flex-shrink: 0;
-  }
-
-  .map-ctrl-tl .seg {
-    max-width: calc(100vw - 92px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .map-ctrl-tl .seg::-webkit-scrollbar {
-    display: none;
-  }
-
-  .map-ctrl-tl .seg-btn {
-    height: 34px;
-    padding: 0 9px;
-    flex-shrink: 0;
-  }
 
   .map-btn {
     min-height: 38px;
@@ -2131,28 +1419,110 @@
 }
 
 @media (max-width: 480px) {
-  .map-ctrl-bl {
-    font-size: 10px;
-    max-width: calc(100vw - 178px);
-    padding: 4px 6px;
-  }
 
-  .map-ctrl-bl .legend-ramp {
-    width: 56px;
-  }
+  /* Klaster dan LISA tidak punya skala, jadi keterangannya tetap tampil di HP */
 
-  .map-ctrl-bl .legend-neg-wrap,
-  .map-ctrl-bl .legend-dot {
+   .legend-artery-line) {
     display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .wordmark-text {
-    display: none;
-  }
 
   .map-tooltip {
     display: none !important;
   }
+}
+
+/* ---------- Data resmi per kelurahan (NJOP, banjir, klaster) ---------- */
+
+.rank-row[aria-pressed='true'] {
+  background: var(--lamp-soft);
+}
+
+.rank-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.njop-strip {
+  position: relative;
+  height: 44px;
+  margin: 2px 6px 0;
+}
+
+.njop-strip i,
+.njop-strip span {
+  position: absolute;
+}
+
+.ns-line {
+  top: 11px;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.ns-box {
+  top: 5px;
+  height: 14px;
+  border-radius: 3px;
+  background: #8A5A44;
+}
+
+.ns-med {
+  top: 0;
+  width: 3px;
+  height: 24px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--lamp);
+}
+
+.njop-strip span {
+  top: 28px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.fl-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+}
+
+.fl-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.fl-col.is-gap {
+  border-left: 1px dashed var(--line-strong);
+}
+
+.fl-col i {
+  width: 70%;
+  border-radius: 2px 2px 0 0;
+  background: var(--cyan);
+}
+
+.fl-col i.is-nol {
+  background: var(--line-strong);
+}
+
+.fl-n,
+.fl-m {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.fl-m {
+  color: var(--text-3);
 }

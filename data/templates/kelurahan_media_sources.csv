@@ -1,13 +1,234 @@
-kode_kel,nama_kel,keterangan,commons_title,commons_query,must_match
-31.71.01.1001,Gambir,Monumen Nasional (Monas),File:Monas Jakarta.jpg,,monas
-31.71.06.1001,Menteng,Taman Suropati,,Taman Suropati Jakarta,suropati
-31.71.06.1005,Gondangdia,Masjid Cut Meutia,,Masjid Cut Meutia Jakarta,cut meutia|cut mutia
-31.71.06.1005,Kebon Sirih,Bundaran HI / Jl. M.H. Thamrin,,Bundaran HI Jakarta,bundaran hi|selamat datang
-31.71.07.1001,Gelora,Stadion Utama Gelora Bung Karno,,Gelora Bung Karno Stadium,gelora bung karno|gbk
-31.74.02.1002,Karet Semanggi,Simpang Susun Semanggi,,Semanggi Interchange Jakarta,semanggi
-31.73.03.1001,Pinangsia,Kota Tua Jakarta / Fatahillah,,Fatahillah Square Jakarta,fatahillah|kota tua
-31.72.05.1003,Ancol,Kawasan wisata Ancol,,Ancol Jakarta,ancol
-31.72.01.1005,Pluit,Waduk Pluit / Jakarta Utara,,Pluit Jakarta,pluit
-31.72.01.1002,Kamal Muara,Pantai Indah Kapuk,,Pantai Indah Kapuk Jakarta,pantai indah kapuk|pik
-31.75.10.1008,Ceger,Taman Mini Indonesia Indah,,Taman Mini Indonesia Indah,taman mini|tmii
-31.01.01.1001,Pulau Panggang,Kepulauan Seribu / Pulau Pramuka,,Pulau Pramuka,pramuka
+kode_kel,nama_kel,keterangan,commons_title
+31.01.01.1001,Pulau Panggang,Perahu di Pulau Pramuka,File:Abandoned Boat Pulau Pramuka.jpg
+31.01.01.1002,Pulau Kelapa,Keramba ikan di Pulau Kelapa Dua,File:Fish Hatchery di Pulau Kelapa Dua.jpg
+31.01.02.1001,Pulau Untung Jawa,Jalan setapak di Pulau Untung Jawa,File:Pulo untung - panoramio.jpg
+31.01.02.1002,Pulau Tidung,"Jembatan Cinta, Pulau Tidung",File:Love Bridge (263896095).jpeg
+31.01.02.1003,Pulau Pari,Dermaga Pulau Pari,File:Pulau pari.jpg
+31.71.01.1001,Gambir,Pemandangan timur laut dari Monas,File:View to the northeast from Monas.jpg
+31.71.01.1002,Cideng,Gereja Maria Bunda Perantara Cideng,File:Tampak Depan Gereja Maria Bunda Perantara Cideng 2024 (2).jpg
+31.71.01.1003,Petojo Utara,Gereja Bunda Hati Kudus Kemakmuran,File:Tampak Samping Gereja Bunda Hati Kudus Kemakmuran (2024).jpg
+31.71.01.1004,Petojo Selatan,Persimpangan di Petojo Selatan,File:Intersection in Central Jakarta.jpg
+31.71.01.1005,Kebon Kelapa,Gedung Jiwasraya,File:Gedung Jiwasraya (30134496466).jpg
+31.71.02.1001,Pasar Baru,Gedung Filateli Jakarta (Pos Bloc Jakarta),File:Gedung Filateli Jakarta (Pos Bloc Jakarta) (2025) - img 08.jpg
+31.71.02.1002,Karang Anyar,Jalan Karang Anyar,File:Jalan Karang Anyar A.jpg
+31.71.02.1003,Kartini,Jalan permukiman di Kartini,File:Street - panoramio (73).jpg
+31.71.02.1004,Gunung Sahari Utara,Jalan utama di Gunung Sahari Utara,File:Main street - panoramio (11).jpg
+31.71.02.1005,Mangga Dua Selatan,Jalan Tangseng,File:Jalan Tangseng (30054028955).jpg
+31.71.03.1002,Kebon Kosong,"Jembatan Landasan Pacu, Kemayoran",File:Landasan Pacu bridge.jpg
+31.71.03.1003,Harapan Mulia,Halte Tanah Tinggi sisi barat,File:Tanah Tinggi sisi barat.jpg
+31.71.03.1004,Serdang,SMK Negeri 54 Jakarta,File:SMK Negeri54 Jakarta pusat.jpg
+31.71.03.1005,Gunung Sahari Selatan,Stasiun Kemayoran,File:Bagian Depan Stasiun Kemayoran.jpg
+31.71.03.1006,Cempaka Baru,Halte Transjakarta Cempaka Baru,"File:Cempaka Baru Transjakarta BRT Station, 2023.jpg"
+31.71.03.1007,Sumur Batu,Apartemen Cempaka Mas,File:Apartemen Cempaka Mas - panoramio.jpg
+31.71.03.1008,Utan Panjang,SDN Harapan Mulia,File:SDN Harapan Mulia 01 - panoramio.jpg
+31.71.04.1001,Senen,Bangunan Stasiun Cikaum,File:Cikaum Station Building.jpg
+31.71.04.1002,Kenari,Gereja Hati Kudus Kramat,File:Tampak Depan Gereja Hati Kudus Kramat (2026) 01.jpg
+31.71.04.1003,Paseban,Pemandangan dari JPO Halte UI,File:JPO Halte UI.jpg
+31.71.04.1004,Kramat,Halte Senen setelah renovasi,File:Pemandangan Halte Senen yang direnovasi.jpg
+31.71.04.1005,Kwitang,Masjid Alhidayah Kwitang,File:Masjid Alhidayah Kwitang - panoramio.jpg
+31.71.04.1006,Bungur,JPO Halte Tanah Tinggi,File:Tanah Tinggi Jembatan malam.jpg
+31.71.05.1001,Cempaka Putih Timur,Halte Transjakarta Kayu Putih Rawasari,"File:Kayu Putih Rawasari Transjakarta BRT Station, January 2024.jpg"
+31.71.05.1002,Cempaka Putih Barat,Halte Transjakarta Pasar Cempaka Putih,File:Pasar Cempaka Putih BRT Station 2022.jpg
+31.71.05.1003,Rawasari,Area Pasar Genjing ke arah Taman Pramuka,File:Pasar Genjing arah Taman Pramuka.jpg
+31.71.06.1001,Menteng,Taman Menteng,"File:Taman Menteng, Menteng, Jakarta Pusat. - panoramio.jpg"
+31.71.06.1002,Pegangsaan,Gedung Perintis Kemerdekaan,File:Gedung Perintis Kemerdekaan - panoramio.jpg
+31.71.06.1003,Cikini,"Teater Kecil, Taman Ismail Marzuki",File:Teater Kecil Taman Ismail Marzuki (Januari 2025).jpg
+31.71.06.1004,Gondangdia,Kawasan MNC Centre,File:Multimedia dan MNC Finance Centre - panoramio.jpg
+31.71.06.1005,Kebon Sirih,Hotel Aryaduta,File:Hotel Aryaduta - panoramio (1).jpg
+31.71.07.1001,Gelora,Stadion Tenis Gelora Bung Karno,File:GBK Tennis Outdoor Stadium.jpg
+31.71.07.1002,Bendungan Hilir,Pasar Bendungan Hilir,File:Pasar Bendungan Hilir (2025).jpg
+31.71.07.1003,Karet Tengsin,Jalan Jenderal Sudirman,"File:Jalan Sudirman, Jakarta - panoramio.jpg"
+31.71.07.1004,Petamburan,Jalur kereta Tanah Abang ke Serpong,File:Kereta jurusan tanah abang serpong - panoramio.jpg
+31.71.07.1005,Kebon Melati,Akses Stasiun BNI City,File:Jalan Akses Menuju Stasiun BNI City.jpg
+31.71.07.1006,Kebon Kacang,Dekat Underpass Tanah Abang,File:Kiri Underpass Tanah Abang - H SAID - panoramio.jpg
+31.71.07.1007,Kampung Bali,Kawasan Thamrin dari Hotel Take's,File:Thamrin dari Hotel Take's (cropped).jpg
+31.71.08.1003,Galur,Halte Transjakarta Galur,"File:Galur Transjakarta BRT Station, January 2024.jpg"
+31.71.08.1004,Tanah Tinggi,Bangunan Stasiun Gang Sentiong,File:Bangunan stasiun Gang Sentiong.jpg
+31.72.01.1001,Penjaringan,Muara dekat Waduk Pluit,File:View muara waduk pluit - panoramio.jpg
+31.72.01.1002,Kamal Muara,Taman Wisata Alam Mangrove Angke Kapuk,File:Taman Wisata Alam Mangrove 1.jpg
+31.72.01.1003,Kapuk Muara,"Gereja Regina Caeli, PIK",File:Gedung Pastoral Gereja Regina Caeli (2024).jpg
+31.72.01.1004,Pejagalan,Halte Transjakarta Jembatan Tiga,File:Jembatan Tiga BRT Stop (3).jpg
+31.72.01.1005,Pluit,Pantai Mutiara,File:Pantai Mutiara - panoramio.jpg
+31.72.02.1001,Tanjung Priok,Halte Transjakarta Tanjung Priok,File:Shelter Busway Tanjung Priok - panoramio.jpg
+31.72.02.1002,Sunter Jaya,Gereja Santo Yohanes Bosco,File:Tampak Luar Gereja Santo Yohanes Bosco (Februari 2025) 02.jpg
+31.72.02.1003,Papanggo,Stasiun Jakarta International Stadium,File:Tampak depan Stasiun JIS.jpg
+31.72.02.1004,Sungai Bambu,Masjid Astra,File:Masjid Astra.jpg
+31.72.02.1005,Kebon Bawang,Halte Transjakarta Walikota Jakarta Utara,"File:Walikota Jakarta Utara Transjakarta BRT Station, January 2024.jpg"
+31.72.02.1006,Sunter Agung,Penyeberangan di Danau Sunter,File:Danau Sunter crossing.jpg
+31.72.02.1007,Warakas,Jam di Stasiun Tanjung Priok,File:Jam Stasiun Tanjung Priok.jpg
+31.72.03.1001,Koja,Markas Komando Lintas Laut Militer,File:Komando Lintas Laut Militer - panoramio.jpg
+31.72.03.1002,Tugu Utara,"Gereja Salib Suci, Cilincing",File:Gereja Salib Suci - Paroki Cilincing.jpg
+31.72.03.1004,Rawa Badak Utara,Gereja Santo Fransiskus Xaverius Tanjung Priok,File:Tampak Belakang Gereja Santo Fransiskus Xaverius Tanjung Priok (2025).jpg
+31.72.03.1006,Rawa Badak Selatan,Pasar Ular Jakarta Utara,File:Pasar Ular Jakarta Utara - panoramio.jpg
+31.72.04.1001,Cilincing,Jalan Bakti Cilincing,File:Jl. Bakti Cilincing - panoramio.jpg
+31.72.04.1003,Marunda,Masjid Al-Alam Marunda,File:Masjid Al-Alam Marunda.jpg
+31.72.04.1004,Kalibaru,Jalan Raya Cilincing,File:Jalan Raya Cilincing.jpg
+31.72.05.1001,Pademangan Timur,Jalan layang dan kali di Pademangan,"File:Jalan, Overpass dan Kali - panoramio.jpg"
+31.72.05.1002,Pademangan Barat,Peron Stasiun Rajawali,"File:Rajawali station platform, 2023.jpg"
+31.72.05.1003,Ancol,Sungai Ciliwung di Halte Ancol,File:Sungai Ciliwung di Halte Ancol.jpg
+31.72.06.1001,Kelapa Gading Timur,Stasiun LRT Boulevard Utara,File:Stasiun LRT Boulevard Utara Summarecon Mall (Desember 2024) 01.jpg
+31.72.06.1002,Pegangsaan Dua,Stasiun LRT Pegangsaan Dua,File:Pintu Utama Stasiun LRT Pegangsaan Dua (2024).jpg
+31.72.06.1003,Kelapa Gading Barat,North Jakarta International School Kelapa Gading,File:North Jakarta International School Kelapa Gading (2025) 01.jpg
+31.73.01.1001,Cengkareng Barat,Gereja Trinitas Cengkareng,File:Tampak Depan Gereja Trinitas Cengkareng (2025) 07.jpg
+31.73.01.1002,Duri Kosambi,Gereja Santo Matias Rasul Kosambi Baru,File:Tampak Depan Gereja Santo Matias Rasul Kosambi Baru (2025) 01.jpg
+31.73.01.1003,Rawa Buaya,Gereja Santo Thomas Rasul,File:Tampak Samping Gereja Santo Thomas Rasul (2025) 01.jpg
+31.73.01.1004,Kedaung Kali Angke,Halte Transjakarta Taman Kota,File:Taman Kota BRT Stop Transjakarta 2023.jpg
+31.73.01.1005,Kapuk,Kawasan gudang Kapuk dari udara,File:Kedaung Main Hub iDexpress.jpg
+31.73.01.1006,Cengkareng Timur,Mall Taman Palem,File:Mall Taman Palem (2024).jpg
+31.73.02.1001,Grogol,Sekitar Halte Grogol,File:Halte Grogol 1.jpg
+31.73.02.1002,Tanjung Duren Utara,Kawasan Podomoro City,File:Podomoro City - panoramio.jpg
+31.73.02.1003,Tomang,Mal dan apartemen Taman Anggrek,File:Taman Anggrek Mall.jpg
+31.73.02.1004,Jelambar,Gereja Santo Kristoforus,File:Tampak Depan Gereja Santo Kristoforus (Mei 2026) 02.jpg
+31.73.02.1005,Tanjung Duren Selatan,JPO Halte Tanjung Duren,File:JPO Halte Tanjung Duren dari Central Park.jpg
+31.73.02.1006,Jelambar Baru,Menara Latumenten,File:Menara Latumenten (27957592955).jpg
+31.73.02.1007,Wijaya Kusuma,Halte Transjakarta Damai,"File:Damai Transjakarta BRT Station after revitalization, June 2024.jpg"
+31.73.03.1001,Taman Sari,Kaki langit Jakarta dari Taman Sari,File:Jakarta cityscape; March 2011.jpg
+31.73.03.1002,Krukut,Gedung Arsip Lama dan Gedung Sukarno,File:Gedung Sukarno Gedung Arsip Lama 05 Jan 2025.jpg
+31.73.03.1003,Maphar,Hotel Grand Mercure,File:Grand Mercure - panoramio.jpg
+31.73.03.1004,Tangki,Gereja Santo Petrus dan Paulus Mangga Besar,File:Tampak Samping Gereja Santo Petrus dan Paulus Mangga Besar (2025).jpg
+31.73.03.1005,Mangga Besar,Halte Transjakarta Taman Sari,File:Taman Sari BRT Station 1.jpg
+31.73.03.1006,Keagungan,Halte Transjakarta Olimo,File:Olimo (Transjakarta).jpg
+31.73.03.1007,Glodok,Pecinan Glodok,File:Chinatown in Jakarta.jpg
+31.73.03.1008,Pinangsia,Stasiun Jakarta Kota,File:Jakarta Kota Station (2025) - img 04.jpg
+31.73.04.1003,Duri Utara,Stasiun Duri,"File:Pintu masuk Stasiun Duri, 2018.jpg"
+31.73.04.1005,Krendang,Jalan Krendang Indah,File:Jl. Krendang Indah Rt. 009 Rw. 003 - panoramio (1).jpg
+31.73.04.1006,Jembatan Besi,Halte Transjakarta Jembatan Besi,"File:Jembatan Besi Transjakarta BRT Station, January 2024.jpg"
+31.73.04.1007,Angke,Halte Transjakarta Jembatan Dua,"File:Jembatan Dua Transjakarta BRT Station, January 2024.jpg"
+31.73.04.1008,Jembatan Lima,Stasiun Angke,File:Stasiun Angke.jpg
+31.73.04.1009,Pekojan,Halte Transjakarta Bandengan,"File:Bandengan Transjakarta BRT Station, January 2024.jpg"
+31.73.04.1010,Roa Malaka,Bangunan kolonial di Kali Besar Barat,File:Dutch Colonial Buildings on Jalan Kali Besar Barat (2025) - img 01.jpg
+31.73.04.1011,Duri Selatan,"Gereja Damai Kristus, Kampung Duri",File:Tampak Depan Gereja Damai Kristus Kampung Duri (2025) 03.jpg
+31.73.05.1001,Kebon Jeruk,Tol Jakarta ke Merak,File:Merak jakarta toll west2.jpg
+31.73.05.1003,Sukabumi Selatan,Halte Transjakarta Arteri,"File:Arteri Transjakarta BRT Station, 2023.jpg"
+31.73.05.1004,Kelapa Dua,Halte Transjakarta Kelapa Dua Sasak,"File:Kelapa Dua Sasak Transjakarta BRT Station, January 2024.jpg"
+31.73.05.1005,Duri Kepa,Halte Transjakarta Duri Kepa,File:Duri Kepa halte.jpg
+31.73.05.1006,Kedoya Utara,Halte Transjakarta Kedoya,File:Halte Kedoya (2025).jpg
+31.73.05.1007,Kedoya Selatan,Apartemen di Kedoya,File:Kedoya Wesling Apartment.jpg
+31.73.06.1001,Kalideres,Halte Transjakarta Kalideres,"File:Kalideres Transjakarta BRT Station arrival after revitalization, January 2024.jpg"
+31.73.06.1002,Semanan,Halte Sumur Bor pada malam hari,File:Halte Sumur Bor Malam dari tepi jalan.jpg
+31.73.06.1004,Kamal,Kawasan gudang di Kamal dari udara,File:Gudang - panoramio (2).jpg
+31.73.06.1005,Pegadungan,Gereja Santa Maria Imakulata Kalideres,File:Tampak Depan Gereja Santa Maria Imakulata Kalideres (2025).jpg
+31.73.07.1001,Palmerah,SMP Negeri 101 Jakarta,File:SMP Negeri 101 Jakarta 2013-08-16.jpg
+31.73.07.1002,Slipi,Rumah Sakit Pelni Slipi,File:Rumah Sakit Pelni Slipi - Merial Tower (2025).jpg
+31.73.07.1003,Kota Bambu Utara,Pusat Kanker Nasional,File:Pusat Kanker Nasional (27344263843).jpg
+31.73.07.1004,Jatipulo,Halte Transjakarta Tomang Mandala,File:Tomang Mandala BRT Stop (2).jpg
+31.73.07.1005,Kemanggisan,Apartemen Taman Anggrek dari Kemanggisan,File:Taman Anggrek - panoramio.jpg
+31.73.07.1006,Kota Bambu Selatan,Hotel Peninsula,File:Hotel Penninsula - panoramio.jpg
+31.73.08.1001,Kembangan Utara,Jalan Kembangan Utama,File:Jl. Kembangan Utama - panoramio.jpg
+31.73.08.1002,Meruya Utara,Jalan tol Meruya ke arah Merak,File:TOL.MERUYA ARAH MERAK - panoramio.jpg
+31.73.08.1003,Meruya Selatan,Gereja Maria Kusuma Karmel,File:Tampak Luar Gereja Maria Kusuma Karmel (2025).jpg
+31.73.08.1006,Kembangan Selatan,Mal Puri Indah,File:Mal Puri Indah - panoramio.jpg
+31.74.01.1001,Tebet Timur,Stasiun LRT Cikoko,"File:Cikoko LRT Station Platform, 2023.jpg"
+31.74.01.1002,Tebet Barat,Masjid Nurul Yaqin,File:Masjid Nurul Yaqin - panoramio.jpg
+31.74.01.1003,Menteng Dalam,Persekolahan Asisi Tebet Jakarta,File:Persekolahan Asisi Tebet Jakarta (2025).jpg
+31.74.01.1004,Kebon Baru,Masjid Nurul Haq,File:Masjid Nurul Haq - panoramio.jpg
+31.74.01.1005,Bukit Duri,Pasar Rawabening dari Halte Stasiun Jatinegara,File:Pasar Rawabening dariHalte Stasiun Jatinegara.jpg
+31.74.01.1006,Manggarai Selatan,Gedung DPP SAS,File:Gedung DPP SAS - panoramio.jpg
+31.74.01.1007,Manggarai,Kaki langit Jakarta dari Stasiun Manggarai,"File:Skylines from Manggarai Station, December 2022.jpg"
+31.74.02.1001,Setia Budi,Halte Transjakarta Dukuh Atas,"File:Dukuh Atas 1 Transjakarta stop perspective view, 2023.jpg"
+31.74.02.1002,Karet Semanggi,Halte Transjakarta Semanggi,File:Halte Semanggi 2024 (3).jpg
+31.74.02.1003,Karet Kuningan,Halte Transjakarta Rasuna Said,File:Halte Transjakarta Rasuna Said pada 2023.jpg
+31.74.02.1004,Karet,Kantor Pusat Asuransi Wahana Tata,File:Kantor Pusat Asuransi Wahana Tata (2026).jpg
+31.74.02.1005,Menteng Atas,Pasar Menteng Pulo,File:Pasar Menteng Pulo - panoramio.jpg
+31.74.02.1006,Pasar Manggis,Halte Transjakarta Pasar Rumput,File:Halte Transjakarta Pasar Rumput (Oktober 2025) 03.jpg
+31.74.02.1007,Guntur,Halte Transjakarta Flyover Kuningan,File:Halte Transjakarta Flyover Kuningan (2025) 03.jpg
+31.74.02.1008,Kuningan Timur,World Capital Tower,File:World Capital Tower (2025) 03.jpg
+31.74.03.1001,Mampang Prapatan,Halte Transjakarta Tegal Mampang,File:Halte Tegal Mampang (2025) 01.jpg
+31.74.03.1002,Bangka,New Zealand School Jakarta,File:New Zealand School Jakarta 01.jpg
+31.74.03.1003,Pela Mampang,Gedung di Jalan Kapten Tendean,"File:PT Aneka Putra Santosa, CBU car dealer. Tendean. - panoramio.jpg"
+31.74.03.1004,Tegal Parang,Halte Transjakarta Duren Tiga,File:Halte Duren Tiga (November 2024) 05.jpg
+31.74.03.1005,Kuningan Barat,Jalan Mampang Prapatan,File:Jalan Mampang Prapatan (2025).jpg
+31.74.04.1001,Pasar Minggu,Gereja Keluarga Kudus Pasar Minggu,File:Tampak Luar Gereja Keluarga Kudus Pasar Minggu (2025).jpg
+31.74.04.1002,Jati Padang,Halte Transjakarta Jati Padang,File:Halte Jati Padang (Januari 2025) 03.jpg
+31.74.04.1003,Cilandak Timur,Cilandak Mall,"File:Cilandak Mall, Cilandak KKO - panoramio.jpg"
+31.74.04.1004,Ragunan,Masjid Jami' Ar-Raudhah,File:Masjid Jami' Ar-Raudhah (Januari 2025).jpg
+31.74.04.1005,Pejaten Timur,Papan nama Stasiun Pasar Minggu,File:Blok Nama Stasiun Pasar Minggu.jpg
+31.74.04.1006,Pejaten Barat,JPO Halte Pejaten,File:Halte Pejaten JPO.jpg
+31.74.04.1007,Kebagusan,SDN Kebagusan,File:SDN Kebagusan - panoramio.jpg
+31.74.05.1001,Kebayoran Lama Utara,KRL di Stasiun Kebayoran,File:KRL Commuterline di Stasiun Kebayoran.jpg
+31.74.05.1002,Pondok Pinang,Halaman The Independent School of Jakarta,File:Campus Grounds The Independent School of Jakarta.jpg
+31.74.05.1003,Cipulir,Pertokoan di Cipulir,"File:Piquant Refill Perfume, Cipulir-Cileduk - panoramio.jpg"
+31.74.05.1004,Grogol Utara,ITC Permata Hijau,File:ITC Permata Hijau - panoramio.jpg
+31.74.05.1005,Grogol Selatan,Stasiun Kebayoran,File:Stasiun Kebayoran 2019.jpg
+31.74.05.1006,Kebayoran Lama Selatan,Halte Transjakarta Bungur,"File:Bungur Transjakarta BRT Station, 2023.jpg"
+31.74.06.1001,Cilandak Barat,Kantor Camat Cilandak,File:Kantor Camat Cilandak (2025).jpg
+31.74.06.1002,Lebak Bulus,Stasiun MRT Lebak Bulus,File:Stasiun MRT Lebak Bulus (Maret 2025).jpg
+31.74.06.1003,Pondok Labu,Gereja Santo Matias Cinere,File:Tampak Samping Gereja Santo Matias Cinere (2026).jpg
+31.74.06.1004,Gandaria Selatan,MRT memasuki Stasiun Haji Nawi,File:Ratangga arriving at Haji Nawi MRT Station.jpg
+31.74.06.1005,Cipete Selatan,Stasiun MRT Cipete Raya Tuku,File:Stasiun MRT Cipete Raya Tuku (April 2025) 01.jpg
+31.74.07.1001,Melawai,Halte Transjakarta Blok M,File:Suasana di Halte Blok M.jpg
+31.74.07.1002,Gunung,Halte Transjakarta Masjid Agung Al-Azhar,File:Masjid Agung Al-Azhar (Transjakarta).jpg
+31.74.07.1003,Kramat Pela,Taman Ayodya,File:Taman Ayodya Jakarta 202311 1.jpg
+31.74.07.1004,Selong,Masjid Agung Al-Azhar,File:Masjid Agung Al-Azhar.jpg
+31.74.07.1005,Rawa Barat,"Gereja Santa, Blok Q",File:Tampak Luar Gereja Santa Blok Q 2024 (2).jpg
+31.74.07.1006,Senayan,Halte Transjakarta Senayan,File:Halte Senayan Bank DKI.jpg
+31.74.07.1007,Pulo,Stasiun MRT Blok A,File:Stasiun MRT Blok A (November 2025).jpg
+31.74.07.1008,Petogogan,Akses Halte Transjakarta Rawa Barat,File:Akses Halte Transjakarta Rawa Barat.jpg
+31.74.08.1001,Pancoran,Stasiun LRT Pancoran,File:Pancoran LRT station.jpg
+31.74.08.1003,Rawajati,SDN Rawajati 03,File:SDN Rawajati 03 Pg - panoramio.jpg
+31.74.08.1004,Duren Tiga,Rumah Sakit Siloam Asri,File:Rumah Sakit Siloam Hospitals Asri Duren Tiga (2025).jpg
+31.74.08.1005,Pengadegan,Gedung STBA LIA Jakarta,File:Gedung STBA LIA Jakarta.jpg
+31.74.08.1006,Cikoko,Halte Transjakarta Tebet Eco Park,File:Tebet BUMD or Tebet Eco Park TransJakarta 2022.jpg
+31.74.09.1002,Srengseng Sawah,Kampus Polimedia,File:Gedung A Polimedia Kampus Jakarta.jpg
+31.74.09.1003,Ciganjur,Masjid El-Syifa,"File:Masjid El-Syifa, Jagakarsa, Cianjur - panoramio.jpg"
+31.74.09.1004,Lenteng Agung,SMPN 98 Jakarta,File:SMPN 98 Jakarta.jpg
+31.74.09.1005,Tanjung Barat,Sungai Ciliwung,File:Sungai Ciliwung dekat dengan gedung groeneveld. jpg.jpg
+31.74.10.1001,Pesanggrahan,KRL di bekas Stasiun Pondok Betung,File:BUD17 (205-17) on ex-Pondok Betung railway station.jpg
+31.74.10.1002,Bintaro,SDN Bintaro,File:SDN Bintaro - panoramio - Bonco @ Warnet Satun….jpg
+31.74.10.1003,Petukangan Utara,Universitas Budi Luhur,File:Budi Luhur University Unit 8 Building.jpg
+31.74.10.1004,Petukangan Selatan,Halte Transjakarta Petukangan Utara,"File:Petukangan Utara Transjakarta BRT Station, March 2025.jpg"
+31.75.01.1001,Pisangan Baru,KRL melintas di Pisangan Baru,File:SFC120-V Menggunakan Stiker Hut 80TH KAI.jpg
+31.75.01.1002,Utan Kayu Utara,Kali Utan Kayu di Jalan Balai Rakyat,File:Utan Kayu River (Balai Rakyat Road).jpg
+31.75.01.1004,Palmeriam,"Gereja Santo Yoseph, Matraman",File:Gereja Santo Yoseph - Paroki Matraman 19 Januari 2025.jpg
+31.75.01.1005,Kebon Manggis,Halte Transjakarta Tegalan,"File:Tegalan Transjakarta BRT Station, February 2024.jpg"
+31.75.01.1006,Utan Kayu Selatan,Akses Halte Pisangan,File:Pisangan Akses Kantor Bea Cukai Pusat.jpg
+31.75.02.1001,Pulo Gadung,Halte Transjakarta Pulo Gadung,File:Exterior of Pulogadung 2 Transjakarta stop after revitalization.jpg
+31.75.02.1003,Cipinang,Gerbang LKOK Polri,File:LKOK Polri - panoramio.jpg
+31.75.02.1004,Jatinegara Kaum,Halte Transjakarta TU Gas,"File:TU Gas Transjakarta BRT Station, January 2024.jpg"
+31.75.02.1005,Rawamangun,Gedung Karya Pastoral Gereja Keluarga Kudus Rawamangun,File:Gedung Karya Pastoral Gereja Keluarga Kudus Rawamangun (2025).jpg
+31.75.02.1006,Kayu Putih,Jakarta Equestrian Park,File:Jakarta Equestrian Park (2025).jpg
+31.75.02.1007,Jati,Arion Mall,File:Arion Mall (2025).jpg
+31.75.03.1001,Kampung Melayu,Rumah di bantaran Kali Ciliwung,File:Rumah Di Bantaran Kali Ciliwung - panoramio.jpg
+31.75.03.1002,Bidara Cina,Persekolahan Vincentius Bidaracina,File:Persekolahan Vincentius Bidaracina (2025).jpg
+31.75.03.1003,Bali Mester,JPO Halte Stasiun Jatinegara,File:JPO Halte Stasiun Jatinegara-Bali Mester.jpg
+31.75.03.1004,Rawa Bunga,Halte Flyover Jatinegara,File:Flyover Jatinegara facade.jpg
+31.75.03.1005,Cipinang Cempedak,Halte Transjakarta Simpang Cawang,"File:Simpang Cawang Transjakarta BRT Station, January 2024.jpg"
+31.75.03.1006,Cipinang Muara,Halte Transjakarta Cipinang,File:Bangunan Halte Cipinang.jpg
+31.75.03.1007,Cipinang Besar Selatan,Halte Transjakarta Cipinang Kebon Nanas,"File:Cipinang Kebon Nanas BRT Station, 2023.jpg"
+31.75.03.1008,Cipinang Besar Utara,Halte Transjakarta Pasar Enjo,"File:Pasar Enjo Transjakarta BRT Station, January 2024.jpg"
+31.75.04.1001,Kramatjati,Persekolahan Santo Markus I,File:Persekolahan Santo Markus I (2025).jpg
+31.75.04.1004,Batu Ampar,Masjid Al-Khairaat,File:Masjid Al-Khairaat - panoramio.jpg
+31.75.04.1005,Balekambang,Masjid Jami As-Sholihin,File:Masjid Jami As-Sholihin - panoramio.jpg
+31.75.04.1006,Cililitan,Monumen Salak Condet,File:Salak Condet Monument 2022.jpg
+31.75.04.1007,Cawang,Halte Transjakarta Cawang,"File:Cawang Transjakarta BRT Station, 2023.jpg"
+31.75.05.1001,Gedong,Gereja Lahai Roi,File:Gereja Lahai Roi - panoramio.jpg
+31.75.05.1003,Cijantung,"Gereja Santo Aloysius Gonzaga, Cijantung",File:Fasad dan Menara Lonceng Gereja Santo Aloysius Gonzaga - Paroki Cijantung 2025.jpg
+31.75.05.1005,Pekayon,Kantor Kelurahan Pekayon,"File:Kantor Kelurahan Pekayon, Jakarta Timur.jpg"
+31.75.06.1001,Jatinegara,Kawasan Industri Pulogadung,File:Kawasan Industri Pulo Gadung - panoramio.jpg
+31.75.06.1002,Rawa Terate,Akses Halte Tipar Cakung,File:Akses Halte Tipar Cakung.jpg
+31.75.06.1003,Penggilingan,Halte Transjakarta Penggilingan,"File:Penggilingan Transjakarta BRT Station, April 2024.jpg"
+31.75.06.1005,Pulo Gebang,"Gereja Santo Gabriel, Pulo Gebang",File:Gereja Santo Gabriel - Paroki Pulogebang.jpg
+31.75.06.1006,Ujung Menteng,Bundaran Metland Regency,"File:Bundaran MetLand Regency (2012), Cakung - panoramio.jpg"
+31.75.06.1007,Cakung Barat,Halte Transjakarta Pasar Cakung,File:Halte Transjakarta Pasar Cakung (2026) 04.jpg
+31.75.07.1002,Pondok Bambu,Rumah Sakit Ibu dan Anak Sam Marie Basra,File:RS Ibu Dan Anak Sam Marie Basra - panoramio.jpg
+31.75.07.1003,Klender,Halte Transjakarta Kampung Sumur,"File:Kampung Sumur Transjakarta BRT Station, January 2024.jpg"
+31.75.07.1004,Pondok Kelapa,Tol Jakarta-Cikampek dan permukiman dari udara,File:Tol Jakarta-Cikampek.jpg
+31.75.07.1005,Malaka Sari,Halte Transjakarta Flyover Pondok Kopi,"File:Flyover Pondok Kopi Transjakarta BRT Station, March 2024.jpg"
+31.75.07.1006,Malaka Jaya,"Gereja Santo Yoakhim, Perumnas Klender",File:Gereja Santo Yoakhim - Stasi Perumnas Klender.jpg
+31.75.07.1007,Pondok Kopi,Stasiun Klender Baru,File:Stasiun Klender Baru.jpg
+31.75.08.1001,Makasar,Pusdiklat Pegawai Kementerian Tenaga Kerja,"File:Pusdiklat Pegawai Kemenakertrans RI, Kampung Lembur, Kelurahan Makasar Timur, Kec. Makasar, Jakarta Timur - panoramio.jpg"
+31.75.08.1002,Pinangranti,"Kelenteng Kong Miao, TMII",File:Kelenteng Kong Miao.jpg
+31.75.08.1003,Kebon Pala,Halte Transjakarta Cawang Sentral,"File:Cawang Sentral Transjakarta BRT Station after revitalization, January 2024.jpg"
+31.75.08.1004,Halim Perdana Kusuma,Stasiun Kereta Cepat Halim,File:Halim High-speed Train Station (2023).jpg
+31.75.08.1005,Cipinang Melayu,Gereja Santo Leo Agung Jatiwaringin,File:Tampak Luar Gereja Santo Leo Agung Jatiwaringin (2025) 02.jpg
+31.75.09.1001,Ciracas,Gelanggang Olahraga Rekreasi Jakarta Timur,"File:Gelanggang Olahraga ^ Rekreasi Jakarta Timur, Jalan Raya Bogor, Ciracas, Jakarta Timur (3) - panoramio.jpg"
+31.75.09.1003,Kelapa Dua Wetan,Lapangan Sepakbola Kelapa Dua Wetan,File:Lapangan Sepakbola Kelapa Dua Wetan.jpg
+31.75.09.1004,Susukan,Pusat Pelatihan Kerja Pengembangan Industri,File:Pusat Pelatihan Kerja Pengembangan Industri - panoramio.jpg
+31.75.09.1005,Rambutan,JPO Halte Kampung Rambutan,File:JPO Halte Kampung Rambutan.jpg
+31.75.10.1001,Cipayung,Cibubur Square,"File:D'fitting factory outlet, cibubur square - panoramio.jpg"
+31.75.10.1002,Cilangkap,Jalan di Cilangkap,File:Exit To 1 - panoramio.jpg
+31.75.10.1004,Munjul,Cibubur Square,"File:Burger King, Cibubur Square - panoramio (1).jpg"
+31.75.10.1005,Setu,Gereja Anak Domba Cilangkap,File:Tampak Depan Gereja Anak Domba Cilangkap (2025) 02.jpg
+31.75.10.1006,Bambu Apus,Taman Mini Indonesia Indah,File:Kereta Api Mini Taman Mini Indonesia Indah 2018 (43270688662).jpg
+31.75.10.1007,Lubang Buaya,"Gereja Kalvari, Lubang Buaya",File:Tampak Samping Gereja Kalvari - Paroki Lubang Buaya.jpg
+31.75.10.1008,Ceger,"Anjungan Sulawesi Tengah, TMII",File:Rumah Adat Souraja - Central Sulawesi Pavilion TMII (2025) - img 03.jpg

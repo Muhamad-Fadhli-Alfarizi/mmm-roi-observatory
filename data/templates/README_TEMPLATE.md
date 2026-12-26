@@ -1,6 +1,6 @@
 # Panduan Pengisian Template CSV (Skala 267 Kelurahan DKI Jakarta)
 
-Harga transaksi riil dan harga sewa per kelurahan di DKI Jakarta tidak tersedia sebagai *open data* gratis, dan data NJOP rinci Bapenda DKI Jakarta hanya dapat dicek per NOP. Proyek ini **tidak melakukan scraping portal properti** dan **tidak mengisi data tiruan**.
+Harga transaksi riil dan harga sewa per kelurahan di DKI Jakarta tidak tersedia sebagai *open data* gratis. NJOP bumi 2026 per kelurahan sudah tersedia di proyek ini (lihat catatan di bawah). Proyek ini **tidak melakukan scraping portal properti** dan **tidak mengisi data tiruan**.
 
 Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, catatan broker resmi, atau pengumuman NJOP resmi), tersedia **2 cara**:
 
@@ -17,7 +17,7 @@ Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, cat
 ### Daftar Prioritas 40 Kelurahan (`priority_40_kelurahan.csv`)
 Untuk memulai agar peta choropleth, Moran's I, dan LISA langsung bermakna secara statistik tanpa harus mengisi seluruh 267 kelurahan sekaligus, prioritaskan **40 kelurahan aktif** (8 kelurahan per kota daratan) pada [`priority_40_kelurahan.csv`](./priority_40_kelurahan.csv) — lengkap dengan `kode_kel`, jarak ke SCBD, stasiun MRT/LRT/KRL terdekat (OSM `ODbL 1.0`), serta target minimum (`3` listing jual & `2` listing sewa per kelurahan).
 
-> **Catatan data NJOP/ZNT terbuka:** Hingga `2026-12-26`, Bapenda DKI Jakarta (`petapajak.jakarta.go.id` / `satudata.jakarta.go.id`) dan Bhumi ATR/BPN belum menyediakan unduhan CSV/GeoJSON publik tanpa autentikasi untuk agregasi NJOP/ZNT per kelurahan. Karena itu, acuan NJOP dapat dicatat manual per kelurahan lewat `njop_wilayah.csv`.
+> **Catatan data NJOP:** NJOP bumi 2026 untuk seluruh 267 kelurahan sudah diringkas dari Lampiran Keputusan Gubernur DKI Jakarta No. 27 Tahun 2026 (`data-pipeline/raw/njop/njop_kelurahan_2026.csv`, `244.686` baris jalan/blok) dan tampil di peta. `njop_wilayah.csv` tetap bisa dipakai untuk mencatat NJOP tahun lain.
 
 1. **Salin** file template dari `data/templates/` ke `data/user/`:
    - `listing_samples.csv` (harga penawaran jual)

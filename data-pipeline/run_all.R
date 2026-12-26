@@ -15,6 +15,10 @@ message("=== Membangun matriks bobot spasial Queen/k-NN 267 kelurahan ===")
 sw_status <- system2("python", args = c(shQuote(file.path(pipe_dir, "build_spatial_weights.py"))))
 if (sw_status != 0) stop("build_spatial_weights.py gagal")
 
+message("=== Menggabungkan NJOP 2026, banjir, kepadatan, & klaster kelurahan ===")
+of_status <- system2("python", args = c(shQuote(file.path(pipe_dir, "build_official_context.py"))))
+if (of_status != 0) stop("build_official_context.py gagal")
+
 steps <- c(
   "01_fetch_geojson.R",
   "02_parse_bi_shpr.R",

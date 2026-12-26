@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Unduh & optimalkan foto ikonik kelurahan Jakarta (Fase 1) dari Wikimedia Commons.
-- Hanya menerima lisensi bebas yang jelas (CC0 / CC BY / CC BY-SA / Public Domain).
-- Mengonversi lokal ke WebP 16:9 (lebar 960px, target < 120 KB), TANPA hotlink.
-- Menghasilkan docs/data/kelurahan-media.json lengkap dengan atribusi & sumber_url.
-- Membaca daftar kandidat dari data/templates/kelurahan_media_sources.csv agar mudah diperluas.
+"""Unduh dan perkecil foto asli tiap kelurahan dari Wikimedia Commons.
+
+- Daftar foto ada di data/templates/kelurahan_media_sources.csv. Tiap foto dipilih karena titik
+  koordinatnya berada di dalam batas kelurahan, lalu diperiksa satu per satu dengan mata.
+- Hanya menerima lisensi bebas yang jelas (CC0, CC BY, CC BY-SA, domain publik).
+- Disimpan lokal sebagai WebP 640x360 (dipotong 16:9), tanpa hotlink.
+- Kelurahan tanpa foto yang layak memakai foto kelurahan terdekat di kecamatan yang sama, dan
+  asalnya ditulis di kolom `dari_kel`.
+
+Butuh: Pillow. Keluaran: docs/assets/kelurahan/*.webp dan docs/data/kelurahan-media.json
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ import datetime as dt
 import html
 import io
 import json
+import math
 import re
 import time
 import urllib.parse
@@ -24,187 +30,112 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "data" / "templates" / "kelurahan_media_sources.csv"
+GEO_PATH = ROOT / "docs" / "data" / "kelurahan_jakarta.geojson"
 IMG_DIR = ROOT / "docs" / "assets" / "kelurahan"
 OUT_JSON = ROOT / "docs" / "data" / "kelurahan-media.json"
 
-IMG_DIR.mkdir(parents=True, exist_ok=True)
 UA = "JakartaPropertyROIObservatory/1.0 (https://github.com/Muhamad-Fadhli-Alfarizi/jakarta-property-roi)"
-ALLOWED_LICENSE_RE = re.compile(r"(cc0|cc[- ]by|public domain|pdm|no restrictions)", re.IGNORECASE)
+ALLOWED_LICENSE_RE = re.compile(r"^(cc0|cc[- ]by|public domain|pdm|no restrictions)", re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
+UKURAN = (640, 360)
+MAKS_KB = 34.0
 
 
 def strip_html(text: str) -> str:
-    return re.sub(r"\s+", " ", html.unescape(TAG_RE.sub("", text or ""))).strip()
+    return re.sub(r"\s+", " ", html.unescape(TAG_RE.sub(" ", text or ""))).strip()
 
 
-def api_get(params: dict[str, str]) -> dict[str, Any]:
-    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
-def download_bytes(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as resp:
+def fetch(url: str) -> bytes:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as resp:
         return resp.read()
 
 
-def search_commons_file(query: str, must_match: str = "") -> str | None:
-    data = api_get({
-        "action": "query",
-        "generator": "search",
-        "gsrnamespace": "6",
-        "gsrlimit": "12",
-        "gsrsearch": f"{query} filetype:bitmap",
-        "prop": "imageinfo",
-        "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": "1280",
-        "format": "json",
-    })
-    pages = list((data.get("query") or {}).get("pages", {}).values())
-    pages.sort(key=lambda p: p.get("index", 999))
-    req_re = re.compile(must_match, re.IGNORECASE) if must_match else None
-
-    for p in pages:
-        title = p.get("title", "")
-        if re.search(r"(map|logo|flag|coat_of_arms|diagram|icon|stamp|sketch|route|chart)", title, re.IGNORECASE):
-            continue
-        if req_re and not req_re.search(title):
-            continue
-        ii_list = p.get("imageinfo") or []
-        if not ii_list:
-            continue
-        ii = ii_list[0]
-        w, h = int(ii.get("width", 0)), int(ii.get("height", 0))
-        mime = ii.get("mime", "")
-        if mime not in ("image/jpeg", "image/png", "image/webp"):
-            continue
-        # Utamakan lanskap & resolusi layak
-        if w < 800 or h < 450 or (w / max(h, 1)) < 1.1:
-            continue
-        meta = ii.get("extmetadata") or {}
-        lic = strip_html((meta.get("LicenseShortName") or {}).get("value", ""))
-        if not ALLOWED_LICENSE_RE.search(lic):
-            continue
-        return title
+def get_file_info(title: str) -> dict[str, str] | None:
+    data = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|extmetadata",
+        "iiurlwidth": "960", "format": "json",
+    })))
+    for page in (data.get("query") or {}).get("pages", {}).values():
+        for ii in page.get("imageinfo") or []:
+            meta = {k: strip_html(v.get("value", "")) for k, v in (ii.get("extmetadata") or {}).items() if isinstance(v.get("value"), str)}
+            return {
+                "dl_url": ii.get("thumburl") or ii.get("url"),
+                "pembuat": meta.get("Artist", ""),
+                "lisensi": meta.get("LicenseShortName", ""),
+                "tanggal": meta.get("DateTimeOriginal", ""),
+            }
     return None
 
 
-def get_file_info(title: str) -> dict[str, Any] | None:
-    data = api_get({
-        "action": "query",
-        "titles": title,
-        "prop": "imageinfo",
-        "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": "1280",
-        "format": "json",
-    })
-    pages = (data.get("query") or {}).get("pages", {})
-    for p in pages.values():
-        ii_list = p.get("imageinfo") or []
-        if not ii_list:
-            return None
-        ii = ii_list[0]
-        meta = ii.get("extmetadata") or {}
-        lic = strip_html((meta.get("LicenseShortName") or {}).get("value", ""))
-        if not ALLOWED_LICENSE_RE.search(lic):
-            return None
-        artist = strip_html((meta.get("Artist") or {}).get("value", "")) or "Wikimedia Commons contributor"
-        if len(artist) > 64:
-            artist = artist[:61].rstrip() + "..."
-        desc_url = ii.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}"
-        dl_url = ii.get("thumburl") or ii.get("url")
-        return {
-            "title": p.get("title", title),
-            "dl_url": dl_url,
-            "sumber_url": desc_url,
-            "pembuat": artist,
-            "lisensi": lic,
-        }
-    return None
+def process_to_webp(img_bytes: bytes, out_path: Path) -> str:
+    im = ImageOps.fit(Image.open(io.BytesIO(img_bytes)).convert("RGB"), UKURAN,
+                      method=Image.Resampling.LANCZOS, centering=(0.5, 0.42))
+    for quality in range(66, 30, -8):
+        im.save(out_path, format="WEBP", quality=quality, method=6)
+        if out_path.stat().st_size / 1024 <= MAKS_KB:
+            break
+    return "#" + "".join(f"{int(c * 0.45):02x}" for c in im.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0)))
 
 
-def process_to_webp(img_bytes: bytes, out_path: Path) -> tuple[str, float]:
-    im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-    target = (960, 540)
-    cropped = ImageOps.fit(im, target, method=Image.Resampling.LANCZOS, centering=(0.5, 0.45))
+def buat_item(kode: str, title: str, keterangan: str, info: dict[str, str], warna: str) -> dict[str, Any]:
+    pembuat = info["pembuat"] or "Kontributor Wikimedia Commons"
+    tahun = re.search(r"(?:19|20)\d\d", info["tanggal"])
+    return {
+        "path": f"assets/kelurahan/{kode}.webp",
+        "keterangan": keterangan,
+        "tahun": int(tahun.group()) if tahun else None,
+        "dari_kel": None,
+        "pembuat": pembuat if len(pembuat) <= 48 else pembuat[:45].rstrip() + "...",
+        "lisensi": info["lisensi"],
+        "sumber_url": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"), safe=":(),'!"),
+        "warna_dominan": warna,
+    }
 
-    # Hitung warna dominan rata-rata (sedikit digelapkan agar menyatu dengan tema)
-    tiny = cropped.resize((16, 9), Image.Resampling.BILINEAR)
-    px = list(tiny.get_flattened_data() if hasattr(tiny, "get_flattened_data") else tiny.getdata())
-    r = int(sum(p[0] for p in px) / len(px) * 0.45)
-    g = int(sum(p[1] for p in px) / len(px) * 0.45)
-    b = int(sum(p[2] for p in px) / len(px) * 0.45)
-    dom_hex = f"#{r:02x}{g:02x}{b:02x}"
 
-    # Pastikan < 120 KB
-    quality = 78
-    while quality >= 48:
-        cropped.save(out_path, format="WEBP", quality=quality, method=6)
-        size_kb = out_path.stat().st_size / 1024.0
-        if size_kb <= 118.0:
-            return dom_hex, size_kb
-        quality -= 8
-    return dom_hex, out_path.stat().st_size / 1024.0
+def tulis(items: dict[str, dict[str, Any]], tanggal: str) -> None:
+    kel = {f["properties"]["kode_kel"]: f["properties"] for f in json.loads(GEO_PATH.read_text(encoding="utf-8"))["features"]}
+    asli = dict(items)
+    for kode, p in kel.items():
+        sekecamatan = [k for k in asli if kel[k]["kode_kec"] == p["kode_kec"]]
+        if kode in asli or not sekecamatan:
+            continue
+        dekat = min(sekecamatan, key=lambda k: math.hypot(float(kel[k]["lat"]) - float(p["lat"]), float(kel[k]["lng"]) - float(p["lng"])))
+        items[kode] = {**asli[dekat], "dari_kel": kel[dekat]["nama_kel"]}
+    out = {
+        "metadata": {
+            "sumber": "Wikimedia Commons, foto asli berlisensi bebas (CC0, CC BY, CC BY-SA, domain publik)",
+            "url": "https://commons.wikimedia.org/",
+            "tanggal_pengambilan": tanggal,
+            "jumlah_foto": len(asli),
+            "jumlah_pinjaman": len(items) - len(asli),
+            "cakupan": f"{len(asli)} dari {len(kel)} kelurahan punya foto sendiri, {len(items) - len(asli)} memakai foto kelurahan terdekat di kecamatan yang sama",
+            "perubahan": "Dipotong 16:9 dan diperkecil menjadi 640x360",
+            "keterbatasan": "Lokasi mengikuti koordinat yang ditulis pengunggah. Tahun foto berbeda-beda, jadi keadaan sekarang bisa sudah berubah.",
+        },
+        "items": dict(sorted(items.items())),
+    }
+    OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("SELESAI:", OUT_JSON.name, out["metadata"]["cakupan"])
 
 
 def main() -> None:
-    if not CSV_PATH.exists():
-        raise FileNotFoundError(f"Template sumber foto tidak ditemukan: {CSV_PATH}")
-
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
     items: dict[str, dict[str, Any]] = {}
-    with CSV_PATH.open("r", encoding="utf-8") as f:
+    with CSV_PATH.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-
     for row in rows:
-        kode = row["kode_kel"].strip()
-        nama_kel = row["nama_kel"].strip()
-        keterangan = row["keterangan"].strip()
-        explicit_file = row.get("commons_title", "").strip()
-        query = row.get("commons_query", "").strip()
-        must_match = row.get("must_match", "").strip()
-
-        print(f"-> {kode} ({nama_kel}): ", end="", flush=True)
+        kode, title = row["kode_kel"], row["commons_title"]
         try:
-            title = explicit_file or search_commons_file(query, must_match)
-            if not title:
-                print("skip (tidak ada kandidat lisensi bebas)")
-                continue
             info = get_file_info(title)
-            if not info or not info["dl_url"]:
-                print(f"skip (lisensi/URL gagal: {title})")
+            if not info or not ALLOWED_LICENSE_RE.search(info["lisensi"]):
+                print("LEWAT", kode, title, "(tidak ada atau lisensi tidak bebas)")
                 continue
-            raw = download_bytes(info["dl_url"])
-            out_file = IMG_DIR / f"{kode}.webp"
-            dom_hex, kb = process_to_webp(raw, out_file)
-            items[kode] = {
-                "kode_kel": kode,
-                "nama_kel": nama_kel,
-                "path": f"assets/kelurahan/{kode}.webp",
-                "keterangan": keterangan,
-                "pembuat": info["pembuat"],
-                "lisensi": info["lisensi"],
-                "sumber_url": info["sumber_url"],
-                "warna_dominan": dom_hex,
-            }
-            print(f"OK {info['title']} | {info['lisensi']} | {kb:.1f} KB")
+            warna = process_to_webp(fetch(info["dl_url"]), IMG_DIR / f"{kode}.webp")
+            items[kode] = buat_item(kode, title, row["keterangan"], info, warna)
             time.sleep(0.35)
-        except Exception as exc:
-            print(f"ERR {exc}")
-
-    out_obj = {
-        "metadata": {
-            "sumber": "Wikimedia Commons (lisensi bebas terverifikasi: CC0 / CC BY / CC BY-SA / Public Domain)",
-            "url": "https://commons.wikimedia.org/",
-            "tanggal_pengambilan": dt.date.today().isoformat(),
-            "cakupan_fase_1": f"{len(items)} dari {len(rows)} kandidat kelurahan landmark berhasil diunduh & dioptimalkan ke WebP 960×540 (<120 KB)",
-            "keterbatasan": "Kelurahan tanpa foto terverifikasi menampilkan fallback SVG siluet skyline satu warna + nama kecamatan.",
-        },
-        "items": items,
-    }
-    OUT_JSON.write_text(json.dumps(out_obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"SELESAI: {OUT_JSON} -> {len(items)} foto tersimpan.")
+        except (OSError, ValueError) as exc:
+            print("GAGAL", kode, title, exc)
+    tulis(items, dt.date.today().isoformat())
 
 
 if __name__ == "__main__":

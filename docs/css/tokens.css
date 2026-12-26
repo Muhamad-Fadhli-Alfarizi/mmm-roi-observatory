@@ -80,8 +80,4 @@
   --ease-city: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-hover: 160ms;
   --dur-panel: 280ms;
-
-  /* Layout */
-  --topbar-h: 44px;
-  --panel-w: 400px;
 }

@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   MIN_SPATIAL_KELURAHAN,
   computeGlobalMoran,
   computeLocalMoranLisa,
   computeKelurahanPriceRelationships,
   analyzeSpatialPricing,
+  analyzeSpatialNjop,
   parseUserListingCsv,
   buildBlankListingCsvTemplate,
 } from '../docs/js/spatial-stats.js';
+import { LAPISAN, GRUP_LAPISAN, median, persentil, spearman, pembacaNilai } from '../docs/js/layers.js';
 
 function makeGrid4x4Weights() {
   const n = 16;
@@ -174,4 +177,69 @@ test('parseUserListingCsv memvalidasi baris secara ketat dan mengagregasi kelura
   assert.equal(menteng.median_harga_m2_idr, 50000000);
   assert.equal(senayan.median_harga_m2_idr, 50000000);
   assert.equal(baseRegionMetrics.kelurahan[0].median_harga_m2_idr, undefined);
+});
+
+const bacaData = (nama) => JSON.parse(fs.readFileSync(new URL(`../docs/data/${nama}`, import.meta.url), 'utf8'));
+
+test('official_context_jakarta.json memuat 267 kelurahan dengan NJOP berurutan & klaster konsisten', () => {
+  const off = bacaData('official_context_jakarta.json');
+  const kode = Object.keys(off.kelurahan);
+  assert.deepEqual(kode.sort(), bacaData('region_metrics.json').kelurahan.map((k) => k.kode_kel).sort());
+  const jumlah = off.klaster.label.map(() => 0);
+  for (const [k, r] of Object.entries(off.kelurahan)) {
+    assert.equal(r.nj.length, 5);
+    assert.ok(r.nj.every((v, i) => v > 0 && (i === 0 || v >= r.nj[i - 1])), k);
+    assert.equal(r.bj.length, off.metadata.bulan_banjir.length);
+    assert.ok(r.pd > 0, k);
+    assert.equal(r.k === null, k.startsWith('31.01'), k);
+    if (r.k !== null) jumlah[r.k] += 1;
+  }
+  assert.deepEqual(jumlah, off.klaster.jumlah);
+  assert.equal(Object.values(off.kelurahan).flatMap((r) => r.bj).reduce((a, b) => a + b, 0), 625);
+});
+
+test('analyzeSpatialNjop memakai 261 kelurahan daratan, koreksi FDR, & lag dalam rupiah', () => {
+  const off = bacaData('official_context_jakarta.json').kelurahan;
+  const rm = bacaData('region_metrics.json');
+  const metrics = { ...rm, kelurahan: rm.kelurahan.map((k) => ({ ...k, resmi: off[k.kode_kel] })) };
+  const res = analyzeSpatialNjop(metrics, bacaData('spatial_weights_jakarta.json'));
+  assert.equal(res.status, 'aktif');
+  assert.equal(res.basis, 'njop');
+  assert.equal(res.nKelurahanTeramati, 261);
+  assert.ok(res.globalMoran.I > 0.6 && res.globalMoran.I < 0.7);
+  assert.equal(res.globalMoran.pValue, 0.001);
+  assert.equal(Object.values(res.lisaCounts).reduce((a, b) => a + b, 0), 261);
+  for (const r of res.lisaRows) {
+    assert.ok(r.qValue >= r.pValue - 1e-4);
+    assert.equal(r.klaster === 'NS', !(r.qValue < 0.05), r.nama_kel);
+  }
+  assert.ok(res.lisaRows.every((r) => r.lagHargaM2 > 1e6));
+});
+
+test('median, persentil, dan spearman sesuai hitungan tangan', () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), null);
+  assert.equal(persentil(30, [10, 20, 30, 40, 50]), 50);
+  assert.equal(persentil(10, [10, 20, 30, 40, 50]), 0);
+  assert.equal(spearman([1, 2, 3, 4], [10, 100, 1000, 10000]), 1);
+  assert.equal(spearman([1, 2, 3, 4], [4, 3, 2, 1]), -1);
+  // Nilai kembar memakai peringkat rata-rata: peringkat x = 1,5 1,5 3 4
+  assert.ok(Math.abs(spearman([1, 1, 2, 3], [1, 2, 3, 4]) - 0.9486832980505138) < 1e-12);
+  assert.equal(spearman([1, 1, 1], [1, 2, 3]), null);
+});
+
+test('tiap lapisan peta punya nama, penjelasan, kelompok, dan nilai dari data repo', () => {
+  const baca = (f) => JSON.parse(fs.readFileSync(new URL(`../docs/data/${f}.json`, import.meta.url), 'utf8'));
+  const resmi = baca('official_context_jakarta').kelurahan;
+  const ling = baca('lingkungan_jakarta').kelurahan;
+  const trMap = baca('transit_accessibility').kelurahan;
+  const amMap = baca('amenities_jakarta').kelurahan;
+  const kode = '31.71.06.1001';
+  const menteng = { kode_kel: kode, resmi: resmi[kode], ling: ling[kode] };
+  for (const [m, l] of Object.entries(LAPISAN)) {
+    assert.ok(l.nama && l.ket && GRUP_LAPISAN.includes(l.grup), m);
+    if (l.sampel || m === 'lisa') continue;
+    assert.ok(Number.isFinite(pembacaNilai(m, { trMap, amMap })(menteng)), m);
+  }
 });

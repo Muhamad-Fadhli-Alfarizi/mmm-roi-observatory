@@ -2,9 +2,10 @@
  * Modul Statistik Spasial & Parser CSV Lokal — Jakarta Asset ROI
  *
  * Murni ES module tanpa dependensi DOM agar dapat diuji langsung di Node.js.
- * Seluruh metrik harga, Global Moran's I, LISA, dan regresi jarak/lag HANYA
- * dihitung dari data nyata pengguna (data/user/listing_samples.csv atau impor
- * CSV lokal di browser). Tidak pernah mengarang angka harga/sewa.
+ * Metrik harga dihitung HANYA dari data nyata pengguna (data/user/listing_samples.csv
+ * atau impor CSV lokal di browser). Moran's I, LISA, dan regresi jarak/lag memakai
+ * sampel itu, atau NJOP bumi 2026 resmi selama sampel belum cukup.
+ * Tidak pernah mengarang angka harga/sewa.
  */
 
 export const MIN_SPATIAL_KELURAHAN = 8;
@@ -246,14 +247,16 @@ export function computeGlobalMoran(values, W, { permutations = 999, seed = 20260
 export function computeLocalMoranLisa(
   items,
   W,
-  { permutations = 499, seed = 202607, alpha = 0.05 } = {}
+  { permutations = 499, seed = 202607, alpha = 0.05, transform = null, fdr = false, ekorLipat = false } = {}
 ) {
   const n = items.length;
   const values = items.map((x) => Number(x.median_harga_m2_idr));
-  const mean = values.reduce((a, b) => a + b, 0) / n;
-  const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
+  // transform (mis. Math.log) hanya mengubah skala uji; lag dalam rupiah tetap memakai nilai asli.
+  const tested = transform ? values.map(transform) : values;
+  const mean = tested.reduce((a, b) => a + b, 0) / n;
+  const variance = tested.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
   const sd = Math.sqrt(variance);
-  const zStd = sd > 0 ? values.map((v) => (v - mean) / sd) : values.map(() => 0);
+  const zStd = sd > 0 ? tested.map((v) => (v - mean) / sd) : tested.map(() => 0);
 
   const rng = mulberry32(seed);
   const pool = [];
@@ -288,6 +291,7 @@ export function computeLocalMoranLisa(
       }
       const m = pool.length;
       let extreme = 0;
+      let lagLebih = 0;
       for (let p = 0; p < permutations; p += 1) {
         // Partial Fisher-Yates untuk memilih deg sampel unik secara cepat
         let sumSample = 0;
@@ -298,12 +302,17 @@ export function computeLocalMoranLisa(
           pool[r] = tmp;
           sumSample += pool[s];
         }
-        const simI = zi * (sumSample / deg);
-        if (Math.abs(simI) >= Math.abs(localI) - 1e-12) {
+        const simLag = sumSample / deg;
+        if (simLag >= wz - 1e-12) lagLebih += 1;
+        if (Math.abs(zi * simLag) >= Math.abs(localI) - 1e-12) {
           extreme += 1;
         }
       }
-      pValue = (extreme + 1) / (permutations + 1);
+      // Ekor terlipat: dua kali ekor terkecil. Lebih tepat bila sebaran lag tidak simetris,
+      // karena |I| ikut menghitung ekor seberang dan menutupi klaster rendah-rendah.
+      pValue = ekorLipat
+        ? Math.min(1, (2 * (Math.min(lagLebih, permutations - lagLebih) + 1)) / (permutations + 1))
+        : (extreme + 1) / (permutations + 1);
     }
 
     const klaster = pValue < alpha ? kuadranMentah : 'NS';
@@ -329,6 +338,17 @@ export function computeLocalMoranLisa(
       selisihTetanggaPct:
         selisihTetanggaPct !== null ? Number(selisihTetanggaPct.toFixed(2)) : null,
       nTetanggaAktif: deg,
+    });
+  }
+
+  if (fdr) {
+    // Koreksi Benjamini-Hochberg: n uji sekaligus, jadi p < alpha saja terlalu longgar.
+    const urut = rows.slice().sort((a, b) => b.pValue - a.pValue);
+    let q = 1;
+    urut.forEach((row, idx) => {
+      q = Math.min(q, (row.pValue * n) / (n - idx));
+      row.qValue = Number(q.toFixed(4));
+      row.klaster = q < alpha ? row.kuadranMentah : 'NS';
     });
   }
 
@@ -532,17 +552,35 @@ export function computeKelurahanPriceRelationships(items, spatialWeights, lisaRo
 }
 
 /**
+ * Analisis spasial NJOP bumi 2026 untuk kelurahan daratan. Dipakai saat sampel harga
+ * belum cukup. Diuji pada skala log (sebaran NJOP miring) dengan koreksi FDR 5%.
+ * Kepulauan Seribu tidak ikut karena terpisah laut.
+ */
+export function analyzeSpatialNjop(regionMetrics, spatialWeights, options = {}) {
+  const items = (regionMetrics?.kelurahan || [])
+    .filter((k) => k.wilayah_id !== 'kep_seribu' && k.resmi?.nj?.[2] > 0)
+    .map((k) => ({ ...k, median_harga_m2_idr: k.resmi.nj[2] }));
+  return runSpatialAnalysis(items, spatialWeights, { ...options, basis: 'njop', transform: Math.log, fdr: true, ekorLipat: true, lisaPermutations: 1999 });
+}
+
+/**
  * Orkestrator tunggal analisis spasial harga jual antar kelurahan.
  */
 export function analyzeSpatialPricing(regionMetrics, spatialWeights, options = {}) {
   const observedItems = (regionMetrics?.kelurahan || []).filter(
     (k) => k.median_harga_m2_idr !== null && Number(k.median_harga_m2_idr) > 0
   );
+  return runSpatialAnalysis(observedItems, spatialWeights, options);
+}
+
+function runSpatialAnalysis(observedItems, spatialWeights, options = {}) {
+  const { basis = 'harga', transform = null, fdr = false, ekorLipat = false, lisaPermutations = 499 } = options;
   const nObs = observedItems.length;
 
   if (nObs < MIN_SPATIAL_KELURAHAN) {
     return {
       status: 'sampel_tidak_cukup',
+      basis,
       minRequired: MIN_SPATIAL_KELURAHAN,
       nKelurahanTeramati: nObs,
       usedSparseFallbackCount: 0,
@@ -556,16 +594,20 @@ export function analyzeSpatialPricing(regionMetrics, spatialWeights, options = {
 
   const { W, usedSparseFallbackCount } = buildActiveWeights(observedItems, spatialWeights, 4);
   const values = observedItems.map((x) => Number(x.median_harga_m2_idr));
-  const globalMoran = computeGlobalMoran(values, W, { permutations: 999, seed: 202605 });
+  const globalMoran = computeGlobalMoran(transform ? values.map(transform) : values, W, { permutations: 999, seed: 202605 });
   const lisaRows = computeLocalMoranLisa(observedItems, W, {
-    permutations: 499,
+    permutations: lisaPermutations,
     seed: 202607,
     alpha: 0.05,
+    transform,
+    fdr,
+    ekorLipat,
   });
 
   const lisaByKode = {};
   const lisaCounts = { HH: 0, LL: 0, HL: 0, LH: 0, NS: 0 };
   for (const row of lisaRows) {
+    row.basis = basis;
     lisaByKode[row.kode_kel] = row;
     lisaCounts[row.klaster] = (lisaCounts[row.klaster] || 0) + 1;
   }
@@ -579,6 +621,7 @@ export function analyzeSpatialPricing(regionMetrics, spatialWeights, options = {
 
   return {
     status: 'aktif',
+    basis,
     minRequired: MIN_SPATIAL_KELURAHAN,
     nKelurahanTeramati: nObs,
     usedSparseFallbackCount,
