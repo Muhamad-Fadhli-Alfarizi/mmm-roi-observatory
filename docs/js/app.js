@@ -42,6 +42,7 @@ const state = {
   kotaGeojson: null,
   contextLines: null,
   transitAccess: null,
+  demographics: null,
   savedScenarioA: null,
   spatialWeights: null,
   spatialAnalysis: null,
@@ -174,7 +175,7 @@ function switchTab(tabId) {
   writeHashState();
   if (state.activeTab === 'kalkulator') recomputeCalculator();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta);
+    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics);
     document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
   }
 }
@@ -207,8 +208,9 @@ function refreshWilayahPanel() {
   const lisaItem = state.spatialAnalysis?.lisaByKode?.[item.kode_kel] || null;
   const mediaItem = state.mediaMap[item.kode_kel] || null;
   const transitItem = state.transitAccess?.kelurahan?.[item.kode_kel] || null;
+  const demoKota = state.demographics?.by_wilayah?.[item.wilayah_id] || null;
 
-  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, transitItem, state.jktAvg, state.allKelMap, {
+  renderKelurahanDetailView(host, item, swItem, lisaItem, mediaItem, transitItem, demoKota, state.jktAvg, state.allKelMap, {
     onClose: () => selectKelurahan(null, true),
     onSelectNeighbor: (nbrKode) => selectKelurahan(nbrKode, true),
     onCalcHere: (kelItem) => {
@@ -326,7 +328,7 @@ function applyMetrics(nextMetrics, isLocalCsv = false) {
 
   refreshWilayahPanel();
   if (state.activeTab === 'data') {
-    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta);
+    renderDataTabContent(state.market, state.benchmarks, state.activeRegionMetrics, state.spatialAnalysis, state.spatialWeights, state.contextLines, state.mediaMeta, state.transitAccess, state.demographics);
     document.getElementById('btn-data-try-demo')?.addEventListener('click', () => enableDemoMode());
   }
 }
@@ -990,7 +992,7 @@ async function boot() {
   hydrateIcons();
   const initHash = readHashState();
 
-  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, swRes, taxRes, mediaRes] = await Promise.all([
+  const [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, demoRes, swRes, taxRes, mediaRes] = await Promise.all([
     fetch('data/market_summary.json'),
     fetch('data/benchmarks.json'),
     fetch('data/region_metrics.json'),
@@ -998,11 +1000,12 @@ async function boot() {
     fetch('data/regions_jakarta.geojson'),
     fetch('data/jakarta_context_lines.geojson'),
     fetch('data/transit_accessibility.json'),
+    fetch('data/demographics_jakarta.json'),
     fetch('data/spatial_weights_jakarta.json'),
     fetch('config/tax.json'),
     fetch('data/kelurahan-media.json'),
   ]);
-  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, swRes, taxRes, mediaRes]) {
+  for (const r of [marketRes, benchRes, regRes, kelGeoRes, kotaGeoRes, ctxRes, trRes, demoRes, swRes, taxRes, mediaRes]) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   }
 
@@ -1013,6 +1016,7 @@ async function boot() {
   state.kotaGeojson = await kotaGeoRes.json();
   state.contextLines = await ctxRes.json();
   state.transitAccess = await trRes.json();
+  state.demographics = await demoRes.json();
   state.spatialWeights = await swRes.json();
   state.taxCfg = await taxRes.json();
   const mediaJson = await mediaRes.json();

@@ -236,7 +236,7 @@ export function renderJakartaSummaryView(container, market, benchmarks, regionMe
 }
 
 /** Detail kelurahan terpilih + foto ikonik WebP 16:9 / SVG fallback + akses transit. */
-export function renderKelurahanDetailView(container, item, swItem, lisaItem, mediaItem, transitItem, jktAvg, allKelMap, { onClose, onSelectNeighbor, onCalcHere, onOpenSources }) {
+export function renderKelurahanDetailView(container, item, swItem, lisaItem, mediaItem, transitItem, demoKota, jktAvg, allKelMap, { onClose, onSelectNeighbor, onCalcHere, onOpenSources }) {
   const photoHtml = mediaItem
     ? `<div class="hero-photo" style="background:${mediaItem.warna_dominan || 'var(--bg-2)'};">
         <img src="${mediaItem.path}" alt="${mediaItem.keterangan}" loading="lazy" decoding="async" />
@@ -310,7 +310,9 @@ export function renderKelurahanDetailView(container, item, swItem, lisaItem, med
           <span class="mono" style="font-size:11px;color:var(--text-3);">${fmtNum(swItem.jarak_scbd_km, 1)} km ke SCBD</span>
         </div>
         ${lisaItem ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:6px;">Klaster LISA: <strong style="color:${lisaItem.klaster === 'LL' ? 'var(--cyan)' : 'var(--lamp)'};">${lisaItem.klaster}</strong> · Lag ${fmtRpM2(lisaItem.lagHargaM2)}</div>` : ''}
-        ${transitItem?.st ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">Stasiun terdekat: <strong style="color:var(--text-1);">${transitItem.st}</strong> (${transitItem.m}) · <span class="mono">${fmtNum(transitItem.d, 2)} km</span> <span style="color:var(--text-3);">· ${transitItem.n2km} st. ≤2 km · skor ${transitItem.s}/100</span></div>` : (item.wilayah_id === 'kep_seribu' ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">Akses laut (non-rel).</div>` : '')}
+        ${transitItem?.st ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:4px;">Stasiun terdekat: <strong style="color:var(--text-1);">${transitItem.st}</strong> (${transitItem.m}) · <span class="mono">${fmtNum(transitItem.d, 2)} km</span> <span style="color:var(--text-3);">· ${transitItem.n2km} st. ≤2 km · skor ${transitItem.s}/100</span></div>` : (item.wilayah_id === 'kep_seribu' ? `<div style="font-size:12px;color:var(--text-3);margin-bottom:4px;">Akses laut (non-rel).</div>` : '')}
+        ${transitItem?.tj ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:4px;">Halte TJ terdekat: <strong style="color:var(--text-1);">${transitItem.tj}</strong> · <span class="mono">${fmtNum(transitItem.d_tj, 2)} km</span> <span style="color:var(--text-3);">· ${transitItem.ntj1} halte ≤1 km</span></div>` : ''}
+        ${demoKota ? `<div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">Kepadatan ${item.nama_kota}: <span class="mono">${fmtInt(demoKota.kepadatan_km2)} jiwa/km²</span> <span style="color:var(--text-3);">· ${demoKota.penduduk >= 1e6 ? `${fmtNum(demoKota.penduduk / 1e6, 2)} jt jiwa` : `${fmtInt(demoKota.penduduk)} jiwa`} (tingkat kota, 2025)</span></div>` : ''}
         <div class="chip-row">${nbrChips}</div>
       </div>
     ` : ''}
@@ -371,7 +373,7 @@ function tierBadgeHtml(tier) {
   return `<span class="tier-tag ${cls}">${iconSvg(ic, 11)}<span>${tier}</span></span>`;
 }
 
-export function renderDataTabContent(market, benchmarks, regionMetrics, spatialAnalysis, spatialWeights, contextLines, mediaMeta) {
+export function renderDataTabContent(market, benchmarks, regionMetrics, spatialAnalysis, spatialWeights, contextLines, mediaMeta, transitAccess, demographics) {
   const spatialSec = document.getElementById('data-spatial-sec');
   const tag = document.getElementById('data-status-tag');
   const nObs = spatialAnalysis?.nKelurahanTeramati || 0;
@@ -433,17 +435,36 @@ export function renderDataTabContent(market, benchmarks, regionMetrics, spatialA
     ].join('');
   }
 
+  const demoTbody = document.getElementById('demographics-tbody');
+  if (demoTbody && demographics?.kota?.length) {
+    const dt = demographics.dki_total;
+    demoTbody.innerHTML = [
+      ...demographics.kota.map((k) => `<tr><td>${k.nama}</td><td class="num">${fmtInt(k.penduduk)}</td><td class="num">${fmtNum(k.luas_km2, 1)}</td><td class="num">${fmtInt(k.kepadatan_km2)}</td></tr>`),
+      `<tr style="border-top:1px solid var(--line);font-weight:600;color:var(--text-1);"><td>Total DKI Jakarta</td><td class="num">${fmtInt(dt.penduduk)}</td><td class="num">${fmtNum(dt.luas_km2, 1)}</td><td class="num">${fmtInt(dt.kepadatan_km2)}</td></tr>`,
+    ].join('');
+  }
+
   // Tabel sumber data lengkap (satu tempat utama, tidak diduplikasi di popover)
   const srcTbody = document.getElementById('data-sources-tbody');
   if (srcTbody) {
     const tgl = market.metadata.tanggal_pengambilan;
     const ctxMeta = contextLines?.metadata || {};
+    const trMeta = transitAccess?.metadata || {};
+    const demoMeta = demographics?.metadata || {};
+    const demoTot = demographics?.dki_total || null;
     const bm = benchmarks;
+    const osmDesc = trMeta.jumlah_halte_transjakarta
+      ? `Jalur, ${fmtInt(trMeta.jumlah_stasiun || 109)} stasiun rel & ${fmtInt(trMeta.jumlah_halte_transjakarta)} halte TJ`
+      : `Jalur & ${fmtInt(trMeta.jumlah_stasiun || 109)} stasiun MRT/LRT/KRL`;
+    const demoDesc = demoTot
+      ? `${demoMeta.periode || '2025'} · ${fmtNum(demoTot.penduduk / 1e6, 2)} jt jiwa · ${fmtNum(demoTot.luas_km2, 1)} km²`
+      : '2025 · 6 kota/kab. administrasi DKI';
     const rows = [
       ['BI SHPR', `${market.metadata.periode} · Nas & Jabodebek-Banten`, `${tgl} · Harga primer developer, bukan sekunder`],
       ['wilayah_boundaries (MIT)', '2025 · 267 kel. DKI Jakarta', '2026-12-25 · Batas administratif, bukan kadastral BPN'],
       ['geoBoundaries ADM2 (CC BY 3.0)', '2020 · Kep. Seribu & 5 kota', '2026-12-25 · Orientasi batas kota'],
-      ['OpenStreetMap (ODbL 1.0)', 'Jalur & 109 stasiun MRT/LRT/KRL', `${ctxMeta.tanggal_pengambilan || tgl} · Jarak Haversine sentroid ke stasiun`],
+      ['OpenStreetMap (ODbL 1.0)', osmDesc, `${trMeta.tanggal_pengambilan || ctxMeta.tanggal_pengambilan || tgl} · Jarak Haversine sentroid; TJ 70/30 rel`],
+      ['Kepmendagri 2025 (cahyadsn/wilayah, MIT)', demoDesc, `${demoMeta.tanggal_pengambilan || tgl} · Tingkat kota/kab. administrasi, bukan per kelurahan`],
       ['NJOP / ZNT (Bapenda & ATR/BPN)', 'Belum ada API publik per kelurahan', 'Input manual via njop_wilayah.csv'],
       ['LPS Penjaminan', `Des 2026–Jan 2027 · Nasional (${fmtPct(bm.acuan_suku_bunga.deposito_lps.nilai_pct, 2)})`, `${bm.acuan_suku_bunga.deposito_lps.metadata.tanggal_pengambilan} · Batas atas penjaminan`],
       ['Yahoo Finance', '5 thn · IHSG & Emas IDR/g', `${bm.metadata.tanggal_pengambilan} · Tanpa dividen / spread ritel`],

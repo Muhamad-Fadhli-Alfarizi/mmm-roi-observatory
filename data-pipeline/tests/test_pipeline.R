@@ -111,17 +111,36 @@ test_that("spatial_weights_jakarta.json memuat 267 kelurahan, graf Queen simetri
   expect_true(all_back_ok)
 })
 
-test_that("transit_accessibility.json memuat 267 kelurahan & stasiun MRT/LRT/KRL berlisensi ODbL", {
+test_that("transit_accessibility.json memuat 267 kelurahan, stasiun MRT/LRT/KRL & halte TransJakarta berlisensi ODbL", {
   p <- file.path(data_dir, "transit_accessibility.json")
   expect_true(file.exists(p))
-  expect_true(file.size(p) < 60 * 1024)
+  expect_true(file.size(p) < 70 * 1024)
 
   tr <- jsonlite::fromJSON(p, simplifyVector = FALSE)
   expect_true(grepl("ODbL", tr$metadata$lisensi, ignore.case = TRUE))
   expect_gte(length(tr$stations), 50)
+  expect_gte(tr$metadata$jumlah_halte_transjakarta, 300)
   expect_equal(length(tr$kelurahan), 267)
 
-  # Gambir harus dekat stasiun (< 1 km) dan Pulau Panggang null (akses laut)
-  expect_lt(as.numeric(tr$kelurahan[["31.71.01.1001"]]$d), 1.0)
+  # Gambir harus dekat stasiun (< 1 km) & halte TransJakarta (< 1 km); Pulau Panggang null (akses laut)
+  gambir <- tr$kelurahan[["31.71.01.1001"]]
+  expect_lt(as.numeric(gambir$d), 1.0)
+  expect_false(is.null(gambir$tj))
+  expect_lt(as.numeric(gambir$d_tj), 1.0)
+  expect_gte(as.integer(gambir$ntj1), 1)
   expect_null(tr$kelurahan[["31.01.01.1001"]]$d)
+  expect_null(tr$kelurahan[["31.01.01.1001"]]$d_tj)
+})
+
+test_that("demographics_jakarta.json memuat 6 kota resmi DKI (Kepmendagri 2025, MIT)", {
+  p <- file.path(data_dir, "demographics_jakarta.json")
+  expect_true(file.exists(p))
+  expect_true(file.size(p) < 10 * 1024)
+
+  dm <- jsonlite::fromJSON(p, simplifyVector = FALSE)
+  expect_true(grepl("MIT", dm$metadata$lisensi, ignore.case = TRUE))
+  expect_equal(length(dm$kota), 6)
+  expect_equal(length(dm$by_wilayah), 6)
+  expect_gt(as.numeric(dm$dki_total$penduduk), 10000000)
+  expect_gt(as.numeric(dm$dki_total$luas_km2), 600)
 })
