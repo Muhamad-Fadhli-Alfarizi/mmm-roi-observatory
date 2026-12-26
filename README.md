@@ -78,10 +78,12 @@ python -m http.server 4173 --directory docs
 ```
 
 ### Mengisi Data Sampel Wilayah Sendiri (Sah, Tanpa Scraping)
-Salin `data/templates/listing_samples.csv`, `rental_samples.csv`, dan/atau `njop_wilayah.csv` ke `data/user/`, ikuti aturan kolom pada `data/templates/README_TEMPLATE.md`, lalu jalankan:
+Cara tercepat: salin `data/templates/template_sampel_jakarta.xlsx` ke `data/user/`, isi lembar `Listing_Jual` & `Sewa_Tahunan` (40 kelurahan prioritas sudah disiapkan dengan dropdown & rumus validasi otomatis), lalu jalankan:
 ```bash
+python data-pipeline/import_excel_to_csv.py
 Rscript data-pipeline/04_aggregate_user_samples.R
 ```
+Atau salin langsung `data/templates/listing_samples.csv`, `rental_samples.csv`, dan/atau `njop_wilayah.csv` ke `data/user/`, ikuti aturan kolom pada `data/templates/README_TEMPLATE.md`, lalu jalankan `Rscript data-pipeline/04_aggregate_user_samples.R`.
 
 ---
 

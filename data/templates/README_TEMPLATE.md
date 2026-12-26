@@ -2,7 +2,16 @@
 
 Harga transaksi riil dan harga sewa per kelurahan di DKI Jakarta tidak tersedia sebagai *open data* gratis, dan data NJOP rinci Bapenda DKI Jakarta hanya dapat dicek per NOP. Proyek ini **tidak melakukan scraping portal properti** dan **tidak mengisi data tiruan**.
 
-Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, catatan broker resmi, atau pengumuman NJOP resmi), ikuti langkah berikut:
+Jika Anda mengumpulkan sampel observasi sendiri secara sah (survei lapangan, catatan broker resmi, atau pengumuman NJOP resmi), tersedia **2 cara**:
+
+### Cara Cepat (Direkomendasikan): Template Excel (`template_sampel_jakarta.xlsx`)
+1. Salin [`template_sampel_jakarta.xlsx`](./template_sampel_jakarta.xlsx) ke `data/user/template_sampel_jakarta.xlsx`.
+2. Buka di **Excel** atau **Google Sheets** — 40 kelurahan prioritas (`3` baris jual + `2` baris sewa per kelurahan) sudah terisi, lengkap dengan dropdown validasi, rumus otomatis `Rp/m²`, `sewa/bln`, `status_validasi`, dan ringkasan progres di sheet `Panduan`.
+3. Konversi otomatis ke CSV lalu agregasi:
+   ```bash
+   python data-pipeline/import_excel_to_csv.py
+   Rscript data-pipeline/04_aggregate_user_samples.R
+   ```
 
 ### Daftar Prioritas 40 Kelurahan (`priority_40_kelurahan.csv`)
 Untuk memulai agar peta choropleth, Moran's I, dan LISA langsung bermakna secara statistik tanpa harus mengisi seluruh 267 kelurahan sekaligus, prioritaskan **40 kelurahan aktif** (8 kelurahan per kota daratan) pada [`priority_40_kelurahan.csv`](./priority_40_kelurahan.csv) — lengkap dengan `kode_kel`, jarak ke SCBD, stasiun MRT/LRT/KRL terdekat (OSM `ODbL 1.0`), serta target minimum (`3` listing jual & `2` listing sewa per kelurahan).
